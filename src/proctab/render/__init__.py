@@ -1,8 +1,9 @@
-"""Renderer subpackage. v0.0.1 ships plain-text and HTML; the Excel
-renderer is in progress (E1 skeleton landed; E2-E7 build out the full
-output). Excel requires the optional `proctab[excel]` extra (openpyxl)
-— `render_excel` itself is importable here even without openpyxl, and
-the import inside the function gives a friendly error at call time."""
+"""Plain-text, HTML, and Excel renderers for :class:`proctab.Table`.
+
+Excel output requires the optional ``proctab[excel]`` extra. The renderer is
+importable without openpyxl; calling it without the extra raises an actionable
+``ImportError``.
+"""
 
 from proctab.render.excel import render_excel
 from proctab.render.html import render_html

@@ -1,6 +1,6 @@
 [project]
 name = "proctab"
-version = "0.0.1"
+dynamic = ["version"]
 description = "Executive-ready summary tables and crosstabs from business data."
 readme = "README.md"
 license = {file = "LICENSE"}
@@ -19,7 +19,7 @@ keywords = [
     "analytics",
 ]
 classifiers = [
-    "Development Status :: 2 - Pre-Alpha",
+    "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",
     "Intended Audience :: Science/Research",
     "License :: OSI Approved :: MIT License",
@@ -62,8 +62,16 @@ dev = [
 requires = ["hatchling"]
 build-backend = "hatchling.build"
 
+[tool.hatch.version]
+path = "src/proctab/__init__.py"
+
 [tool.hatch.build.targets.wheel]
 packages = ["src/proctab"]
+
+[tool.hatch.build.targets.sdist]
+exclude = [
+    "/.claude",
+]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

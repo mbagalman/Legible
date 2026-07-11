@@ -334,7 +334,12 @@ Subtotals and totals are computed as additional groupby passes against the sourc
 7. **Missing-reason model (5 codes) over a single bool mask.** Marginal cost, large interpretive payoff. Suppression code is reserved now; suppression policies arrive in v0.2. **Confidence: high.**
 8. **Two role columns (`_row_role`, `_col_role`) in DataFrame export, with stable leaf ids.** No ambiguity at subtotal × total intersections. **Confidence: high.**
 9. **Default: stats as sub-columns; stacked-in-cell deferred indefinitely.** Complicates Excel, accessibility, sorting, and export. **Confidence: high.**
-10. **Immutable-ish `Table`: `.with_footnote(...)` returns a new instance, but internal arrays are shared (copy-on-write for the body).** Avoids paying O(cells) memory cost for tiny metadata edits. **Confidence: high.**
+10. **Future copy-on-write `Table` helpers:** a post-v0.1
+    `.with_footnote(...)` API should return a new instance while sharing the
+    internal arrays. In v0.1, presentation metadata is updated through
+    `table.meta`; no `with_*()` helpers are implemented yet. This future
+    design avoids paying O(cells) memory cost for tiny metadata edits.
+    **Confidence: high.**
 11. **Per-`Dimension` `observed` policy (default `True`) controls which categories become leaves.** Cross-product over leaf categories produces cell positions; absent combinations become `EMPTY`. Lets users opt into "always show all 4 quarters" without forcing it everywhere. **Confidence: high.**
 12. **`Node.path` is positionally aligned with `axis.dims` for every leaf.** Subtotal/total positions are filled by `Marker` sentinels. Makes export logic trivial and removes special-cases from renderers. **Confidence: high.**
 13. **v0.1 null policy:** grouping nulls become a real `Category(value=None, label="Missing")`; measured-value nulls are skipped per stat default; only all-null-after-skipping groups get `MissingReason.NULL`. **Confidence: high.**

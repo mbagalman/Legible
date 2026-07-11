@@ -1,8 +1,10 @@
-"""proctab — executive-ready summary tables and crosstabs.
+"""Executive-ready frequency tables and crosstabs.
 
-v0.0.1 data-model layer. See docs/TABLE_MODEL.md for the design memo
-this implements.
+The public API provides pandas/Polars-backed aggregation, a structured table
+model, and plain-text, HTML, and Excel renderers.
 """
+
+__version__ = "0.1.0a1"
 
 from proctab.freq import freq
 from proctab.tabulate import tabulate
@@ -26,6 +28,7 @@ from proctab.render.html import render_html
 from proctab.render.text import render_text
 
 __all__ = [
+    "__version__",
     "Axis",
     "Category",
     "Dimension",

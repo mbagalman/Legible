@@ -126,10 +126,24 @@ class Axis:
 
         Not auto-run — call from tests or after hand-constructing an Axis.
         """
-        self._validate_subtree(self.tree)
+        self._validate_subtree(self.tree, parent_path=None)
 
-    def _validate_subtree(self, node: Node) -> None:
+    def _validate_subtree(
+        self,
+        node: Node,
+        *,
+        parent_path: tuple[PathElement, ...] | None,
+    ) -> None:
         node_id = self._describe(node)
+
+        if (
+            parent_path is not None
+            and node.path[:len(parent_path)] != parent_path
+        ):
+            raise ValueError(
+                f"node {node_id}: path {node.path!r} does not extend "
+                f"parent path {parent_path!r}"
+            )
 
         if len(node.path) != node.depth:
             raise ValueError(
@@ -182,7 +196,7 @@ class Axis:
                     f"spans {expected_span}"
                 )
             for child in node.children:
-                self._validate_subtree(child)
+                self._validate_subtree(child, parent_path=node.path)
 
     def _describe(self, node: Node) -> str:
         if node is self.tree:
@@ -227,7 +241,14 @@ class Axis:
 
 @dataclass
 class Table:
-    """Result of `freq()` / `tabulate()`. Treat as immutable — modify via `with_*()` methods."""
+    """Result of `freq()` / `tabulate()`.
+
+    The axis trees, body arrays, and per-column metadata describe one
+    coherent table and should be treated as a unit. The ``labels`` and
+    ``meta`` dictionaries may be updated with presentation metadata such
+    as titles, sources, and footnotes. Copy-on-write ``with_*()`` helpers
+    are planned for a later release and are not part of the v0.1 API.
+    """
 
     row_axis: Axis
     col_axis: Axis

@@ -123,12 +123,18 @@ table.to_html("report.html")
 ```python
 table = pt.tabulate(
     df, rows="region", cols="quarter", values={"revenue": "sum"},
-    formats={"revenue": "${:,.0f}"},
-    labels={"region": "Sales Region", "revenue": "Net Revenue"},
-    style=pt.styles.executive_dark,
+    label={"region": "Sales Region", "quarter": "Quarter"},
 )
-table.add_footnote("Source: internal CRM, 2026-Q1")
+table.meta.update({
+    "title": "Net Revenue by Sales Region",
+    "source": "Internal CRM, 2026-Q1",
+    "footnotes": ["All figures are USD and exclude returns."],
+})
 ```
+
+The v0.1 customization surface covers grouping-dimension labels and table
+metadata consumed by the renderers. Copy-on-write helpers, custom themes, and
+public per-metric format overrides are planned for later releases.
 
 ## v0.1 Scope (the minimum lovable release)
 

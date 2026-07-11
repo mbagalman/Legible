@@ -1,85 +1,121 @@
 # proctab
 
-> **Status: pre-alpha - not usable yet. Please do not install or
-> depend on this code.** No public release, no PyPI package, no
-> stable API. The repo is open so the design work can happen in
-> public, not because the library is ready for users.
+Executive-ready frequency tables and crosstabs from pandas and Polars data.
 
-## What this aims to be
+> **Release status:** proctab is preparing its first public alpha release. The
+> implemented v0.1 surface is usable and extensively tested, but the API may
+> still change before a stable 1.0 release.
 
-The go-to Python library for producing executive-ready summary
-tables and categorical crosstabs from business data - the kind of
-output an analyst hands to a leadership team without further
-formatting. Built on the modern Python data stack (pandas +
-polars via [narwhals](https://narwhals-dev.github.io/narwhals/)).
+`proctab` turns business data into structured tables with counts, percentages,
+summary statistics, subtotals, and grand totals. Results are represented by a
+`Table` object that can render to plain text, HTML, or Excel and export to a
+long-format pandas or Polars DataFrame.
 
-The two headline functions:
+## Installation
 
-- **`freq(df, "region")`** - one-way frequencies; `freq(df,
-  "region", "product")` for two-way crosstabs. Counts,
-  percentages, marginal totals.
-- **`tabulate(df, rows=..., cols=..., values=...)`** -
-  multi-dimensional summary tables: any combination of group
-  columns on rows and columns, multiple metrics with multiple
-  statistics per metric, subtotals at arbitrary levels, grand
-  totals. The output is structured, not a pile of nested
-  `DataFrame.groupby()` calls.
+Install the core package:
 
-Both produce a `Table` object that knows its own structure
-(axes, subtotals, missing-value reasons, formatting hints) and
-can render itself to plain text, HTML (for notebooks /
-standalone pages), or Excel. See [docs/VISION.md](docs/VISION.md)
-for the full positioning.
+```bash
+python -m pip install proctab
+```
 
-## Current status
+Excel export uses the optional `openpyxl` dependency:
 
-The project is being built design-memo-first: every public
-surface gets a locked spec before any code lands.
+```bash
+python -m pip install "proctab[excel]"
+```
 
-**Locked design memos** (in [docs/](docs/)):
+Bring either pandas or Polars as the DataFrame backend used by your project.
 
-- [VISION.md](docs/VISION.md) - positioning, target user, design
-  principles, v0.1 scope.
-- [TABLE_MODEL.md](docs/TABLE_MODEL.md) - the data model (`Table`,
-  `Axis`, `Dimension`, `Node`, `MissingReason`, etc.) and the
-  renderer contract every renderer must honor.
-- [FREQ_API.md](docs/FREQ_API.md) - `freq()` v0.1 API.
-- [TABULATE_API.md](docs/TABULATE_API.md) - `tabulate()` v0.1 API.
-- [HTML_RENDERER.md](docs/HTML_RENDERER.md) - HTML renderer v0.1
-  design.
-- [EXCEL_RENDERER.md](docs/EXCEL_RENDERER.md) - Excel renderer v0.1
-  design.
+## Quick start
 
-**Implemented**:
+```python
+import pandas as pd
+import proctab as pt
 
-- Data containers + plain-text renderer.
-- `freq()` end to end (one-way and two-way), pandas + polars.
-- `tabulate()` end to end (multi-dim rows/cols, multi-metric,
-  subtotals, grand totals), pandas + polars.
-- HTML renderer, Excel renderer, and long-format DataFrame export.
-- 1172 tests passing.
+df = pd.DataFrame(
+    {
+        "region": ["West", "West", "East", "East"],
+        "product": ["A", "B", "A", "B"],
+        "revenue": [120.0, 80.0, 100.0, 70.0],
+    }
+)
+```
 
-**Next**:
+Create a one-way frequency table:
 
-- Public-release packaging, docs polish, and the remaining v0.1
-  roadmap items.
+```python
+region_frequency = pt.freq(df, "region")
+print(region_frequency.to_text())
+```
 
-The living checklist of everything shipped and pending lives in
-[ROADMAP.md](ROADMAP.md).
+Create a two-way crosstab with counts, row percentages, column percentages,
+and total percentages:
 
-## How to follow along
+```python
+region_by_product = pt.freq(df, "region", "product")
+```
 
-Watch the repo. There are no release notifications to subscribe
-to yet because there are no releases. Issues are not yet being
-triaged from the public - this is still single-author design
-work.
+Summarize numeric values:
 
-If you came across this looking for a Python summary-table or
-crosstab library and want something usable *now*,
-[pandas crosstab / pivot_table](https://pandas.pydata.org/docs/reference/api/pandas.crosstab.html),
-[great_tables](https://posit-dev.github.io/great-tables/), and
-[itables](https://mwouts.github.io/itables/) are all worth a look.
+```python
+revenue_table = pt.tabulate(
+    df,
+    rows="region",
+    cols="product",
+    values={"revenue": ["sum", "mean"]},
+)
+```
+
+Render or export any result:
+
+```python
+html = revenue_table.to_html()
+revenue_table.to_excel("revenue.xlsx")
+pandas_long = revenue_table.to_pandas()
+```
+
+The same `freq()` and `tabulate()` calls accept eager Polars DataFrames.
+
+## v0.1 feature set
+
+- One- and two-way frequency tables with counts, percentages, cumulative
+  statistics, and marginal totals.
+- Summary tables with one or two row dimensions, up to one column dimension,
+  multiple metrics, and `sum`, `mean`, `count`, `min`, `max`, and `median`.
+- Row subtotals and grand totals computed from source records, including for
+  non-additive statistics.
+- Explicit category ordering, unobserved levels, and missing-category control.
+- pandas and Polars inputs through Narwhals.
+- Plain-text, standalone/embeddable HTML, and Excel rendering.
+- Long-format pandas and Polars export preserving values, missing reasons,
+  row/column roles, and leaf identifiers.
+
+Weighted statistics and statistical tests are intentionally reserved for a
+later release and currently raise `NotImplementedError` when requested.
+
+## Documentation
+
+The design and API contracts are documented in:
+
+- [`docs/FREQ_API.md`](docs/FREQ_API.md) — `freq()` behavior.
+- [`docs/TABULATE_API.md`](docs/TABULATE_API.md) — `tabulate()` behavior.
+- [`docs/TABLE_MODEL.md`](docs/TABLE_MODEL.md) — the structured `Table` model.
+- [`docs/HTML_RENDERER.md`](docs/HTML_RENDERER.md) — HTML output.
+- [`docs/EXCEL_RENDERER.md`](docs/EXCEL_RENDERER.md) — Excel output.
+- [`ROADMAP.md`](ROADMAP.md) — shipped and planned work.
+
+## Development
+
+```bash
+python -m pip install -e ".[dev]"
+pytest -q
+ruff check .
+```
+
+The test suite exercises pandas and Polars behavior, renderers, exports, and
+edge cases on Python 3.10 through 3.14 in CI.
 
 ## License
 
-MIT - see [LICENSE](LICENSE).
+MIT — see [`LICENSE`](LICENSE).

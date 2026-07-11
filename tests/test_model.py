@@ -270,6 +270,28 @@ class TestAxisValidateHardening:
         with pytest.raises(ValueError, match="not in dim"):
             Axis(dims=(dim1, dim2), tree=tree).validate()
 
+    def test_child_path_must_extend_parent_path(self):
+        cat_a = Category("A")
+        cat_b = Category("B")
+        cat_x = Category("X")
+        dim1 = Dimension(name="outer", kind="category",
+                         categories=(cat_a, cat_b))
+        dim2 = Dimension(name="inner", kind="category",
+                         categories=(cat_x,))
+        contradictory_leaf = Node(
+            path=(cat_b, cat_x), depth=2, span=1, role="data",
+        )
+        branch_a = Node(
+            path=(cat_a,), depth=1, span=1, role="data",
+            children=(contradictory_leaf,),
+        )
+        tree = Node(
+            path=(), depth=0, span=1, role="data", children=(branch_a,),
+        )
+
+        with pytest.raises(ValueError, match="does not extend parent path"):
+            Axis(dims=(dim1, dim2), tree=tree).validate()
+
     def test_branch_subtotal_marker_wrong_dim_raises(self):
         cat_west = Category("West")
         dim1 = Dimension(name="region", kind="category", categories=(cat_west,))

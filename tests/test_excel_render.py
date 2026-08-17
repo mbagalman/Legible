@@ -20,6 +20,7 @@ import sys
 import numpy as np
 import pytest
 
+import proctab as pt
 from proctab.render.excel import (
     _FORMAT_TRANSLATIONS,
     _KIND_DEFAULTS,
@@ -1842,3 +1843,61 @@ class TestApplyPerimeterBordersHelper:
         )
         assert _border_style(ws.cell(row=1, column=2).border.left) == "medium"
         assert _border_style(ws.cell(row=1, column=2).border.top) == "thin"
+
+
+# ---------------------------------------------------------------------------
+# Formula-injection hardening — user text must stay literal.
+# ---------------------------------------------------------------------------
+
+
+class TestFormulaInjection:
+    """User-controlled display text (category labels, headers, title,
+    source, footnotes) must never be stored as an Excel formula, even
+    when it starts with "=" — openpyxl would otherwise mark the cell
+    data_type "f" and Excel would evaluate it on open."""
+
+    PAYLOAD = '=HYPERLINK("http://evil.example","click")'
+
+    def _render_and_load(self, table, tmp_path):
+        openpyxl = pytest.importorskip("openpyxl")
+        path = tmp_path / "inj.xlsx"
+        render_excel(table, path)
+        return openpyxl.load_workbook(path).active
+
+    def _assert_no_formula_cells(self, ws):
+        for row in ws.iter_rows():
+            for cell in row:
+                assert cell.data_type != "f", (cell.coordinate, cell.value)
+
+    def test_row_label_stays_literal(self, tmp_path: pathlib.Path):
+        pd = pytest.importorskip("pandas")
+        df = pd.DataFrame({"region": [self.PAYLOAD, "West"]})
+        table = pt.freq(df, "region")
+        ws = self._render_and_load(table, tmp_path)
+        self._assert_no_formula_cells(ws)
+        values = [c.value for row in ws.iter_rows() for c in row]
+        assert self.PAYLOAD in values  # literal text survives round-trip
+
+    def test_col_header_stays_literal(self, tmp_path: pathlib.Path):
+        pd = pytest.importorskip("pandas")
+        df = pd.DataFrame({
+            "region": ["W", "E"],
+            "quarter": [self.PAYLOAD, self.PAYLOAD],
+            "revenue": [1.0, 2.0],
+        })
+        table = pt.tabulate(df, rows="region", cols="quarter",
+                            values={"revenue": "sum"})
+        ws = self._render_and_load(table, tmp_path)
+        self._assert_no_formula_cells(ws)
+
+    def test_title_source_footnotes_stay_literal(
+        self, tmp_path: pathlib.Path
+    ):
+        table = example_1_one_way_freq()
+        table.meta = {
+            "title": self.PAYLOAD,
+            "source": self.PAYLOAD,
+            "footnotes": [self.PAYLOAD, "normal footnote"],
+        }
+        ws = self._render_and_load(table, tmp_path)
+        self._assert_no_formula_cells(ws)

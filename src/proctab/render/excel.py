@@ -393,6 +393,22 @@ def _set_freeze_pane(ws, layout: _Layout) -> None:
     ws.freeze_panes = f"B{layout.body_start}"
 
 
+def _write_text_cell(ws, row: int, column: int, text: str):
+    """Write user-controlled text as a literal string cell.
+
+    openpyxl stores any string starting with "=" with data_type "f",
+    so a category label like "=HYPERLINK(...)" would execute as a
+    formula when the workbook opens. Force those cells back to
+    plain-string storage; everything else passes through untouched.
+    Every user-controlled textual cell (headers, row labels, title,
+    source, footnotes) must go through here.
+    """
+    cell = ws.cell(row=row, column=column, value=text)
+    if cell.data_type == "f":
+        cell.data_type = "s"
+    return cell
+
+
 # ---------------------------------------------------------------------------
 # E2 — Column header rendering.
 # ---------------------------------------------------------------------------
@@ -418,7 +434,7 @@ def _write_thead(ws, col_axis, layout: _Layout) -> None:
         row = layout.header_start + d - 1
         col = 2  # column A is the blank corner; first content in column B
         for node in _nodes_at_depth(col_axis.tree, d):
-            cell = ws.cell(row=row, column=col, value=_node_label(node))
+            cell = _write_text_cell(ws, row, col, _node_label(node))
 
             role_keys = ["col_header"]
             if col in left_edges:
@@ -499,7 +515,7 @@ def _write_tbody(ws, table: Table, layout: _Layout) -> int:
         elif node.role == "total":
             row_role_keys.append("in_total_row")
 
-        label_cell = ws.cell(row=row, column=1, value=_node_label(node))
+        label_cell = _write_text_cell(ws, row, 1, _node_label(node))
         _apply_style(
             label_cell,
             ["row_label"] + row_role_keys,
@@ -570,7 +586,7 @@ def _write_title(ws, table: Table, layout: _Layout) -> None:
     # has already done the openpyxl import successfully.
     from openpyxl.styles import Alignment, Font
 
-    cell = ws.cell(row=1, column=1, value=str(title))
+    cell = _write_text_cell(ws, 1, 1, str(title))
     cell.font = Font(bold=True, size=_TITLE_FONT_SIZE)
     cell.alignment = Alignment(horizontal="left", vertical="center")
 
@@ -599,7 +615,7 @@ def _write_tfoot(ws, table: Table, layout: _Layout, body_end: int) -> None:
     end_col = _last_col_index(layout)
 
     def _emit(row: int, text: str, *, with_top_border: bool) -> None:
-        cell = ws.cell(row=row, column=1, value=text)
+        cell = _write_text_cell(ws, row, 1, text)
         cell.font = tfoot_font
         cell.alignment = wrap_align
         if with_top_border:

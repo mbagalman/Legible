@@ -378,3 +378,27 @@ class TestNullInLevels:
         assert [leaf.path[0].value for leaf in data_leaves] == [1.0, None]
         assert data_leaves[-1].path[0].label == "Missing"
         np.testing.assert_array_equal(table.body[:, 0], [1, 1, 2])
+
+
+# === observed= must reach the Dimension model ==============================
+
+
+class TestObservedMetadata:
+    """Tables built with observed=False previously reported
+    dimension.observed == True (the dataclass default was never
+    overridden), making structured metadata unreliable."""
+
+    def test_observed_false_reaches_dimensions(self, sample_df):
+        table = pt.freq(
+            sample_df, "region", "product", observed=False,
+            levels={
+                "region": ["West", "East", "South", "North"],
+                "product": ["A", "B", "C"],
+            },
+        )
+        assert table.row_axis.dims[0].observed is False
+        assert table.col_axis.dims[0].observed is False
+
+    def test_observed_true_by_default(self, sample_df):
+        table = pt.freq(sample_df, "region")
+        assert table.row_axis.dims[0].observed is True

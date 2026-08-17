@@ -560,3 +560,29 @@ class TestNaNMetricParity:
         table = pt.tabulate(df, rows="region",
                             values={"revenue": "mean"}, totals=False)
         assert table.missing[1, 0] == int(MissingReason.NULL)
+
+
+# === observed= must reach the Dimension model ==============================
+
+
+class TestObservedMetadata:
+    """Tables built with observed=False previously reported
+    dimension.observed == True (the dataclass default was never
+    overridden), making structured metadata unreliable."""
+
+    def test_observed_false_reaches_dimensions(self, sample_df):
+        table = pt.tabulate(
+            sample_df, rows="region", cols="product",
+            values={"revenue": "sum"}, observed=False,
+            levels={
+                "region": ["West", "East", "South", "North"],
+                "product": ["A", "B", "C"],
+            },
+        )
+        assert table.row_axis.dims[0].observed is False
+        assert table.col_axis.dims[0].observed is False
+
+    def test_observed_true_by_default(self, sample_df):
+        table = pt.tabulate(sample_df, rows="region",
+                            values={"revenue": "sum"})
+        assert table.row_axis.dims[0].observed is True

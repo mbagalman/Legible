@@ -1241,6 +1241,7 @@ def _build_row_axis(
     dims = tuple(
         Dimension(
             name=k, kind="category", categories=cats,
+            observed=spec.observed,
             label=(spec.label or {}).get(k),
         )
         for k, cats in zip(spec.rows, data_result.row_categories)
@@ -1308,6 +1309,7 @@ def _build_col_axis(
     user_dims = tuple(
         Dimension(
             name=k, kind="category", categories=cats,
+            observed=spec.observed,
             label=(spec.label or {}).get(k),
         )
         for k, cats in zip(spec.cols, data_result.col_categories)

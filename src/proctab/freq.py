@@ -621,6 +621,7 @@ def _build_row_axis(percents: PercentResult, spec: FreqSpec) -> Axis:
         name=key,
         kind="category",
         categories=percents.row_categories,
+        observed=spec.observed,
         label=label,
     )
 
@@ -671,6 +672,7 @@ def _build_col_axis_two_way(percents: PercentResult, spec: FreqSpec) -> Axis:
         name=col_key,
         kind="category",
         categories=percents.col_categories,
+        observed=spec.observed,
         label=col_label,
     )
     stat_dim = Dimension(

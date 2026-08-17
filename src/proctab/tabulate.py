@@ -567,6 +567,24 @@ def _aggregate_section_arrays(
     if n_rows == 0 or n_cols == 0:
         return stat_values, row_count, nonnull_count
 
+    # Polars (unlike pandas) treats floating NaN as a value, not a null:
+    # count() would include NaN rows, and sum/mean/median would propagate
+    # NaN — which the is_null() guard below masks as 0.0 while the
+    # inflated non-null count keeps the cell PRESENT. Normalize NaN to
+    # null in float metric columns so every backend matches pandas'
+    # skip-NaN semantics. when/then without otherwise() nulls NaN rows;
+    # existing nulls fail the predicate and stay null.
+    schema = nw_df.schema
+    nan_capable = [
+        m for m in metric_names
+        if schema.get(m) in (nw.Float32, nw.Float64)
+    ]
+    if nan_capable:
+        nw_df = nw_df.with_columns(
+            nw.when(~nw.col(m).is_nan()).then(nw.col(m)).alias(m)
+            for m in nan_capable
+        )
+
     metric_idx_map = {m: i for i, m in enumerate(metric_names)}
 
     used_aliases = set(nw_df.columns)

@@ -506,3 +506,57 @@ class TestCompoundCaseEndToEnd:
         np.testing.assert_array_equal(table.body[5, :], [10, 20, 30])
         # Row 6 (Grand Total): x=40, y=60, Total=100
         np.testing.assert_array_equal(table.body[6, :], [40, 60, 100])
+
+
+# === Float NaN in metric columns (backend parity) ==========================
+
+
+class TestNaNMetricParity:
+    """Floating NaN in a measured column must act like null on every
+    backend. Polars treats NaN as a value — count() includes it and
+    sum/mean/median propagate it — which surfaced as PRESENT zeros
+    before the T4a NaN→null normalization."""
+
+    @pytest.fixture(params=["pandas", "polars"])
+    def nan_df(self, request):
+        data = {
+            "region": ["E", "E", "W", "W"],
+            "revenue": [3.0, 5.0, 1.0, float("nan")],
+        }
+        if request.param == "pandas":
+            pd = pytest.importorskip("pandas")
+            return pd.DataFrame(data)
+        pl = pytest.importorskip("polars")
+        return pl.DataFrame(data)
+
+    @pytest.mark.parametrize("stat,e_val,w_val", [
+        ("sum", 8.0, 1.0),
+        ("mean", 4.0, 1.0),
+        ("count", 2.0, 1.0),
+        ("min", 3.0, 1.0),
+        ("max", 5.0, 1.0),
+        ("median", 4.0, 1.0),
+    ])
+    def test_stat_skips_nan(self, nan_df, stat, e_val, w_val):
+        table = pt.tabulate(nan_df, rows="region",
+                            values={"revenue": stat}, totals=False)
+        # Rows sorted: E [3.0, 5.0], W [1.0, NaN].
+        assert table.body[0, 0] == e_val
+        assert table.body[1, 0] == w_val
+        assert (table.missing == int(MissingReason.PRESENT)).all()
+
+    def test_total_row_skips_nan(self, nan_df):
+        table = pt.tabulate(nan_df, rows="region",
+                            values={"revenue": "sum"}, totals=True)
+        # Grand total runs through the T4b path: 3 + 5 + 1, NaN skipped.
+        assert table.body[-1, 0] == 8.0 + 1.0
+
+    def test_all_nan_group_gets_null(self):
+        pl = pytest.importorskip("polars")
+        df = pl.DataFrame({
+            "region": ["E", "W", "W"],
+            "revenue": [3.0, float("nan"), float("nan")],
+        })
+        table = pt.tabulate(df, rows="region",
+                            values={"revenue": "mean"}, totals=False)
+        assert table.missing[1, 0] == int(MissingReason.NULL)

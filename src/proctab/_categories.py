@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Mapping, Sequence
+from decimal import Decimal
 from numbers import Real
 from typing import Any
 
@@ -30,7 +31,16 @@ except ImportError:
 
 
 def _is_nan_value(value: Any) -> bool:
-    """Return True for real-number NaN scalars, excluding bools."""
+    """Return True for NaN scalars, excluding bools.
+
+    Covers real-number NaNs and ``Decimal("NaN")`` / ``Decimal("sNaN")``.
+    Decimal is not registered as ``numbers.Real``, but pandas treats a
+    Decimal NaN as missing — without this branch such a grouping value
+    becomes a phantom empty category whose records route to the null
+    group and can't be matched back.
+    """
+    if isinstance(value, Decimal):
+        return value.is_nan()
     return (
         isinstance(value, Real)
         and not isinstance(value, bool)
@@ -45,6 +55,7 @@ def is_null(value: Any) -> bool:
 
     - Python ``None`` (polars exposes nulls this way at the boundary)
     - float NaN (pandas exposes object-column nulls this way; also numpy.nan)
+    - ``Decimal("NaN")`` (pandas treats it as missing in object columns)
     - pandas ``pd.NA`` singleton (nullable dtypes: Int64, Float64, string,
       BooleanDtype, etc.)
     - pandas ``pd.NaT`` singleton (datetime / timedelta nulls)
@@ -76,23 +87,16 @@ def column_needs_nan_predicate(nw_df: nw.DataFrame, key: str) -> bool:
 
     Narwhals' ``is_null()`` follows backend semantics. In polars, NaN is
     not null, so total-section filters that keep the Missing category need
-    an additional ``is_nan()`` predicate. We only enable that predicate for
-    numeric-like columns; Narwhals intentionally raises on string columns.
-    Pandas object/string columns with NaN are already covered by
-    ``is_null()``.
+    an additional ``is_nan()`` predicate. The predicate is gated on the
+    column schema, not the values: only Float32/Float64 columns can carry
+    a float NaN and support ``is_nan()`` — narwhals raises on other
+    dtypes, e.g. an Object column holding ``Decimal("NaN")``. Non-float
+    columns whose null-like values (``Decimal("NaN")``, ``None``) count
+    as NaN under ``_is_nan_value`` are already covered by ``is_null()``.
     """
-    values = nw_df[key].to_list()
-    has_nan = any(_is_nan_value(v) for v in values)
-    if not has_nan:
+    if nw_df.schema.get(key) not in (nw.Float32, nw.Float64):
         return False
-    return all(
-        is_null(v)
-        or (
-            isinstance(v, Real)
-            and not isinstance(v, bool)
-        )
-        for v in values
-    )
+    return any(_is_nan_value(v) for v in nw_df[key].to_list())
 
 
 def resolve_categories(

@@ -12,6 +12,8 @@ checks via wrap() automatically.
 
 from __future__ import annotations
 
+from decimal import Decimal
+
 import numpy as np
 import pytest
 
@@ -378,6 +380,47 @@ class TestNullInLevels:
         assert [leaf.path[0].value for leaf in data_leaves] == [1.0, None]
         assert data_leaves[-1].path[0].label == "Missing"
         np.testing.assert_array_equal(table.body[:, 0], [1, 1, 2])
+
+
+# === Decimal("NaN") grouping values ========================================
+
+
+class TestDecimalNaNGrouping:
+    """Decimal("NaN") is missing to pandas but was invisible to
+    proctab's null detection (Decimal is not a numbers.Real), creating
+    a phantom empty category instead of routing the record to the
+    Missing category."""
+
+    def _df(self):
+        pd = pytest.importorskip("pandas")
+        return pd.DataFrame({
+            "amount": [Decimal("1"), Decimal("2"), Decimal("NaN")],
+        })
+
+    def test_routes_to_missing_category(self):
+        table = pt.freq(self._df(), "amount", dropna=False, totals=False)
+        cats = table.row_axis.dims[0].categories
+        assert not any(
+            isinstance(c.value, Decimal) and c.value.is_nan()
+            for c in cats
+        )
+        assert cats[-1].value is None
+        assert cats[-1].label == "Missing"
+        # The Missing row holds the record: counts are [1, 1, 1].
+        np.testing.assert_array_equal(table.body[:, 0], [1, 1, 1])
+
+    def test_dropna_excludes_the_record(self):
+        table = pt.freq(self._df(), "amount", dropna=True, totals=False)
+        cats = table.row_axis.dims[0].categories
+        assert len(cats) == 2
+        np.testing.assert_array_equal(table.body[:, 0], [1, 1])
+
+    def test_is_null_recognizes_decimal_nan(self):
+        from proctab._categories import is_null, normalize
+        assert is_null(Decimal("NaN"))
+        assert is_null(Decimal("sNaN"))
+        assert normalize(Decimal("NaN")) is None
+        assert not is_null(Decimal("1.5"))
 
 
 # === observed= must reach the Dimension model ==============================

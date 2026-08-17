@@ -15,6 +15,8 @@ non-DataFrame inputs.
 
 from __future__ import annotations
 
+from decimal import Decimal
+
 import numpy as np
 import pytest
 
@@ -586,3 +588,37 @@ class TestObservedMetadata:
         table = pt.tabulate(sample_df, rows="region",
                             values={"revenue": "sum"})
         assert table.row_axis.dims[0].observed is True
+
+
+# === Decimal("NaN") grouping values through the totals path ================
+
+
+class TestDecimalNaNTotals:
+    """The total-domain filter must not emit an is_nan() predicate for
+    non-float grouping columns: narwhals rejects is_nan on Object dtype,
+    so an all-Decimal-NaN pandas column crashed tabulate(totals=True)
+    once Decimal("NaN") counted as NaN. The predicate is now gated on
+    the column schema."""
+
+    def test_all_decimal_nan_column_with_totals(self):
+        pd = pytest.importorskip("pandas")
+        df = pd.DataFrame({
+            "amount": [Decimal("NaN"), Decimal("NaN")],
+            "revenue": [1.0, 2.0],
+        })
+        table = pt.tabulate(df, rows="amount", values={"revenue": "sum"},
+                            dropna=False, totals=True)
+        # Both records route to Missing; the grand total matches it.
+        assert table.body[-2, 0] == 3.0
+        assert table.body[-1, 0] == 3.0
+
+    def test_mixed_decimal_column_with_totals(self):
+        pd = pytest.importorskip("pandas")
+        df = pd.DataFrame({
+            "amount": [Decimal("1"), Decimal("2"), Decimal("NaN")],
+            "revenue": [1.0, 2.0, 4.0],
+        })
+        table = pt.tabulate(df, rows="amount", values={"revenue": "sum"},
+                            dropna=False, totals=True)
+        assert table.body[-2, 0] == 4.0  # Missing row
+        assert table.body[-1, 0] == 7.0  # grand total

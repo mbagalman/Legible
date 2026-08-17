@@ -279,9 +279,33 @@ def _col_header_class(node: Node) -> str:
     return "proctab-col-data"
 
 
-def _corner_th(n_header_rows: int, *, style_for: StyleResolver) -> str:
+def _corner_label(table: Table) -> str:
+    """Resolve the corner-cell text per docs/DIMENSION_LABELS.md.
+
+    Each row category dim resolves via ``table.labels[dim.name]`` (the
+    post-construction override) falling back to ``Dimension.label``.
+    Blank when nothing resolves; once any dim resolves, every dim
+    contributes (resolved label, else its name), joined with " / ".
+    """
+    dims = [d for d in table.row_axis.dims if d.kind == "category"]
+    resolved = [table.labels.get(d.name) or d.label for d in dims]
+    if not any(resolved):
+        return ""
+    return " / ".join(r or d.name for r, d in zip(resolved, dims))
+
+
+def _corner_th(
+    n_header_rows: int, *, text: str = "", style_for: StyleResolver
+) -> str:
     rowspan = f' rowspan="{n_header_rows}"' if n_header_rows > 1 else ""
     style = style_for(["proctab-corner"])
+    if text:
+        # A labeled corner is a real header for the row-label column
+        # (docs/DIMENSION_LABELS.md rule 4): scope="col", no aria-hidden.
+        return (
+            f'<th{rowspan} scope="col" class="proctab-corner"{style}>'
+            f"{_html.escape(text)}</th>"
+        )
     return (
         f'<th{rowspan} class="proctab-corner" aria-hidden="true"{style}></th>'
     )
@@ -300,11 +324,14 @@ def _col_th(
     )
 
 
-def _render_thead(col_axis: Axis, *, style_for: StyleResolver) -> str:
+def _render_thead(
+    col_axis: Axis, *, corner_text: str = "", style_for: StyleResolver
+) -> str:
     """Emit the `<thead>...</thead>` for a Table.
 
     One `<tr>` per col-axis dim depth. The top-left corner cell in the
-    first `<tr>` spans all header rows. Interior nodes carry
+    first `<tr>` spans all header rows and carries `corner_text` (the
+    resolved row-dim label) when non-empty. Interior nodes carry
     `scope="colgroup"`; innermost-depth leaves carry `scope="col"`.
     Per-node class encodes role (`proctab-col-data` /
     `-subtotal` / `-total`).
@@ -317,7 +344,10 @@ def _render_thead(col_axis: Axis, *, style_for: StyleResolver) -> str:
         is_innermost = d == len(dims)
         cells: list[str] = []
         if d == 1:
-            cells.append(_corner_th(n_header_rows, style_for=style_for))
+            cells.append(
+                _corner_th(n_header_rows, text=corner_text,
+                           style_for=style_for)
+            )
         for node in _nodes_at_depth(col_axis.tree, d):
             cells.append(
                 _col_th(node, is_innermost=is_innermost, style_for=style_for)
@@ -326,9 +356,8 @@ def _render_thead(col_axis: Axis, *, style_for: StyleResolver) -> str:
         rows.append(f"    <tr>\n{body}    </tr>")
 
     if not rows:
-        rows.append(
-            f"    <tr>\n      {_corner_th(1, style_for=style_for)}\n    </tr>"
-        )
+        corner = _corner_th(1, text=corner_text, style_for=style_for)
+        rows.append(f"    <tr>\n      {corner}\n    </tr>")
 
     inner = "\n".join(rows)
     return f"  <thead>\n{inner}\n  </thead>"
@@ -580,7 +609,8 @@ def _render_fragment(table: Table, *, style_for: StyleResolver) -> str:
     """
     n_total_cols = 1 + len(table.col_axis.leaves())
     caption = _render_caption(table.meta, style_for=style_for)
-    thead = _render_thead(table.col_axis, style_for=style_for)
+    thead = _render_thead(table.col_axis, corner_text=_corner_label(table),
+                          style_for=style_for)
     tbody = _render_tbody(table, style_for=style_for)
     tfoot = _render_tfoot(table.meta, n_total_cols, style_for=style_for)
 

@@ -80,7 +80,7 @@ Customization of the stat set is parked to v0.2.
 | Observed categories only | yes | `observed=False` | Global in v0.1; per-dim override deferred to v0.2 |
 | Null grouping values | "Missing" category | `dropna=True` | Per [TABLE_MODEL.md null policy](TABLE_MODEL.md#null-handling-policy-v01) |
 | Category domain | inferred from data | `levels={"region": ["W","E","S","N"]}` | Required when `observed=False` and no Categorical/Enum dtype |
-| Display labels for dims | column name | `label={"region": "Sales Region"}` | Used by HTML/Excel renderers |
+| Display labels for dims | column name | `label={"region": "Sales Region"}` | Row-dim labels render in the corner cell (all renderers); col-dim labels stored for v0.2 (DIMENSION_LABELS.md) |
 
 ## Null Handling
 

@@ -169,7 +169,7 @@ Col-axis subtotals are not supported in v0.1.
 | Null grouping values           | "Missing" category | `dropna=True`                       | Per [TABLE_MODEL null policy](TABLE_MODEL.md#null-handling-policy-v01) |
 | Null measured values           | skipped per stat | n/a in v0.1                           | Numeric nulls handled by NaN-aware stat impls          |
 | Category domain                | inferred         | `levels={"region": [...]}`            | Required for `observed=False`                          |
-| Display labels for dims        | column name      | `label={"region": "Sales Region"}`    | Used by HTML / Excel renderers                         |
+| Display labels for dims        | column name      | `label={"region": "Sales Region"}`    | Row-dim labels render in the corner cell (all renderers); col-dim labels stored for v0.2 (DIMENSION_LABELS.md) |
 
 ## Null Handling
 

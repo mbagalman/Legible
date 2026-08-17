@@ -100,8 +100,9 @@ full accessibility audit, but the easy win).
   <thead>
     <!-- One <tr> per col-axis dim (column header row) -->
     <!-- Top-left corner <th> spans all row-label cols × all header rows.
-         No scope= — the corner is not a column or row header; it's a
-         structural spacer until v0.2 puts row-dim labels there. -->
+         Blank corner: no scope=, aria-hidden — a structural spacer.
+         When a row-dim label resolves (docs/DIMENSION_LABELS.md) the
+         corner carries it with scope="col" and no aria-hidden. -->
     <tr>
       <th rowspan="N_HEADER_ROWS" class="proctab-corner" aria-hidden="true"></th>
       <th colspan="..." scope="colgroup" class="proctab-col-data">...</th>
@@ -173,8 +174,9 @@ All text is HTML-escaped.
   `<th rowspan="N_HEADER_ROWS" class="proctab-corner" aria-hidden="true">`
   to span all header rows above row labels. No `scope=` — an empty
   corner cell is neither a column nor a row header. `aria-hidden="true"`
-  keeps assistive tech from announcing the spacer. (v0.2 may put
-  row-dim labels there, at which point `scope="col"` becomes meaningful.)
+  keeps assistive tech from announcing the spacer. When a row-dim label
+  resolves (docs/DIMENSION_LABELS.md), the corner carries it with
+  `scope="col"` and drops `aria-hidden`.
 - Headers carry a class per role: `proctab-col-data`,
   `proctab-col-subtotal`, or `proctab-col-total`.
 

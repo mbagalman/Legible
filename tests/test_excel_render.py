@@ -570,9 +570,10 @@ class TestTheadEmptyAxis:
             )
 
 
-class TestTheadCornerCellAlwaysBlank:
-    """Cross-cutting: column A on every header row stays blank,
-    across all example fixtures."""
+class TestTheadCornerCell:
+    """Cross-cutting: column A on header rows stays blank unless a
+    row-dim label resolves (docs/DIMENSION_LABELS.md), in which case
+    the bottom corner cell carries it."""
 
     @pytest.mark.parametrize(
         "fixture",
@@ -580,16 +581,30 @@ class TestTheadCornerCellAlwaysBlank:
             example_1_one_way_freq,
             example_1b_two_way_freq,
             example_2_tabulate_v01,
-            example_5_customized,
         ],
     )
-    def test_corner_blank(self, fixture, tmp_path: pathlib.Path):
+    def test_corner_blank_when_unlabeled(
+        self, fixture, tmp_path: pathlib.Path
+    ):
         ws = _render_and_load(fixture(), tmp_path)
         _, H, hs = _layout_for(fixture())
         for r in range(hs, hs + H):
             assert ws.cell(row=r, column=1).value is None, (
                 f"corner A{r} should be blank in {fixture.__name__}"
             )
+
+    def test_labeled_corner_carries_row_dim_label(
+        self, tmp_path: pathlib.Path
+    ):
+        # example_5 resolves "Sales Region" via table.labels; it lands
+        # in the bottom corner cell, and any header rows above it stay
+        # blank.
+        table = example_5_customized()
+        ws = _render_and_load(table, tmp_path)
+        _, H, hs = _layout_for(table)
+        for r in range(hs, hs + H - 1):
+            assert ws.cell(row=r, column=1).value is None
+        assert ws.cell(row=hs + H - 1, column=1).value == "Sales Region"
 
 
 # ---------------------------------------------------------------------------

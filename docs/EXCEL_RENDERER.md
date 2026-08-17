@@ -159,7 +159,9 @@ per the [row-position variables](#row-position-variables)), interior
 nodes that span multiple leaves get merged across `node.span` cells.
 Leaves at the innermost depth occupy a single cell each. The top-left
 corner (`A{header_start}:A{header_start + H - 1}`) is left blank —
-analogous to the HTML renderer's `aria-hidden` corner.
+analogous to the HTML renderer's `aria-hidden` corner — except the
+bottom corner cell (`A{header_start + H - 1}`), which carries the
+resolved row-dim label when one exists (docs/DIMENSION_LABELS.md).
 
 ### Body row layout
 

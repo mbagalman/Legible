@@ -343,6 +343,21 @@ def _node_label(node: Node) -> str:
     return ""
 
 
+def _corner_label(table: Table) -> str:
+    """Resolve the corner-cell text per docs/DIMENSION_LABELS.md.
+
+    Each row category dim resolves via ``table.labels[dim.name]`` (the
+    post-construction override) falling back to ``Dimension.label``.
+    Blank when nothing resolves; once any dim resolves, every dim
+    contributes (resolved label, else its name), joined with " / ".
+    """
+    dims = [d for d in table.row_axis.dims if d.kind == "category"]
+    resolved = [table.labels.get(d.name) or d.label for d in dims]
+    if not any(resolved):
+        return ""
+    return " / ".join(r or d.name for r, d in zip(resolved, dims))
+
+
 # ---------------------------------------------------------------------------
 # E6 — Frozen pane + column widths.
 #
@@ -365,6 +380,9 @@ def _col_a_width(table: Table) -> float:
     contribution. Floored at `_ROW_LABEL_MIN_WIDTH`, capped at
     `_ROW_LABEL_MAX_WIDTH`. Returns the default for empty row axes."""
     widths: list[int] = []
+    corner = _corner_label(table)
+    if corner:
+        widths.append(len(corner) + 2)
     for node in _walk_nonroot(table.row_axis.tree):
         label = _node_label(node)
         indent = max(node.depth - 1, 0)
@@ -414,13 +432,17 @@ def _write_text_cell(ws, row: int, column: int, text: str):
 # ---------------------------------------------------------------------------
 
 
-def _write_thead(ws, col_axis, layout: _Layout) -> None:
+def _write_thead(ws, col_axis, layout: _Layout, *,
+                 corner_text: str = "") -> None:
     """Write column headers into rows `header_start..header_start + H - 1`.
 
     Per docs/EXCEL_RENDERER.md, interior nodes that span multiple leaves
     are emitted with merged cells across `node.span` columns; innermost-
     depth leaves are single cells. The top-left corner (column A on
-    every header row) is left blank. Per-cell styling lands in E5.
+    every header row) is left blank, except that the bottom corner cell
+    carries `corner_text` (the resolved row-dim label, per
+    docs/DIMENSION_LABELS.md) when non-empty. Per-cell styling lands
+    in E5.
     """
     H = layout.H
     if H == 0:
@@ -453,6 +475,12 @@ def _write_thead(ws, col_axis, layout: _Layout) -> None:
                 )
 
             col += node.span
+
+    if corner_text:
+        cell = _write_text_cell(
+            ws, layout.header_start + H - 1, 1, corner_text
+        )
+        _apply_style(cell, ["col_header"])
 
 
 # ---------------------------------------------------------------------------
@@ -711,7 +739,8 @@ def render_excel(
     )
 
     _write_title(ws, table, layout)
-    _write_thead(ws, table.col_axis, layout)
+    _write_thead(ws, table.col_axis, layout,
+                 corner_text=_corner_label(table))
     body_end = _write_tbody(ws, table, layout)
     _write_tfoot(ws, table, layout, body_end)
 

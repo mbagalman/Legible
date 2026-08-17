@@ -27,7 +27,10 @@ def render_text(table: Table, *, col_width: int = 12) -> str:
     col_leaves = col_axis.leaves()
     n_cols = len(col_leaves)
 
+    corner = _corner_label(table)
     label_width = _row_label_width(row_axis)
+    if corner:
+        label_width = max(label_width, len(corner) + 2)
     indent_pad = " " * label_width
     full_width = label_width + n_cols * col_width
 
@@ -37,8 +40,16 @@ def render_text(table: Table, *, col_width: int = 12) -> str:
     if title:
         out.write(f"{title}\n\n")
 
-    for d in range(1, len(col_axis.dims) + 1):
-        out.write(indent_pad + _format_col_header_level(col_axis, d, col_width) + "\n")
+    n_header_levels = len(col_axis.dims)
+    for d in range(1, n_header_levels + 1):
+        # The innermost header line carries the corner label (rule 4 of
+        # docs/DIMENSION_LABELS.md); a blank corner keeps prior output.
+        gutter = (
+            corner.ljust(label_width)
+            if corner and d == n_header_levels
+            else indent_pad
+        )
+        out.write(gutter + _format_col_header_level(col_axis, d, col_width) + "\n")
     out.write("─" * full_width + "\n")
 
     row_leaf_index = 0
@@ -102,6 +113,21 @@ def _format_col_header_level(axis: Axis, depth: int, col_width: int) -> str:
         cell_width = node.span * col_width
         parts.append(label.center(cell_width))
     return "".join(parts)
+
+
+def _corner_label(table: Table) -> str:
+    """Resolve the corner-cell text per docs/DIMENSION_LABELS.md.
+
+    Each row category dim resolves via ``table.labels[dim.name]`` (the
+    post-construction override) falling back to ``Dimension.label``.
+    Blank when nothing resolves; once any dim resolves, every dim
+    contributes (resolved label, else its name), joined with " / ".
+    """
+    dims = [d for d in table.row_axis.dims if d.kind == "category"]
+    resolved = [table.labels.get(d.name) or d.label for d in dims]
+    if not any(resolved):
+        return ""
+    return " / ".join(r or d.name for r, d in zip(resolved, dims))
 
 
 def _row_label_width(row_axis: Axis, *, min_width: int = 16) -> int:

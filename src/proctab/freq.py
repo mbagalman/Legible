@@ -773,7 +773,10 @@ def freq(
         levels: Optional per-key override of category order or domain
             (`{"region": ["W", "E", ...]}`). Required for `observed=False`.
         label: Optional display-name overrides for dimension names
-            (`{"region": "Sales Region"}`). Used by HTML / Excel renderers.
+            (`{"region": "Sales Region"}`). Row-dim labels render in
+            the corner cell of every built-in renderer; col-dim labels
+            are stored on the model and render in v0.2 (see
+            docs/DIMENSION_LABELS.md).
         weight: RESERVED for weighted frequencies in v0.2; raises
             NotImplementedError if non-None.
         test: RESERVED for statistical tests (chi-square, Fisher's,

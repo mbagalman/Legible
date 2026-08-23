@@ -290,21 +290,24 @@ def _apply_perimeter_borders(ws, *, row, start_col, end_col, sides) -> None:
     for col in range(start_col, end_col + 1):
         target = ws.cell(row=row, column=col)
         existing = target.border or Border()
-        kwargs = {
-            "top": existing.top,
-            "bottom": existing.bottom,
-            "left": existing.left,
-            "right": existing.right,
-        }
-        if "top" in sides:
-            kwargs["top"] = Side(style=sides["top"])
-        if "bottom" in sides:
-            kwargs["bottom"] = Side(style=sides["bottom"])
-        if "left" in sides and col == start_col:
-            kwargs["left"] = Side(style=sides["left"])
-        if "right" in sides and col == end_col:
-            kwargs["right"] = Side(style=sides["right"])
-        target.border = Border(**kwargs)
+        target.border = Border(
+            top=Side(style=sides["top"]) if "top" in sides else existing.top,
+            bottom=(
+                Side(style=sides["bottom"])
+                if "bottom" in sides
+                else existing.bottom
+            ),
+            left=(
+                Side(style=sides["left"])
+                if "left" in sides and col == start_col
+                else existing.left
+            ),
+            right=(
+                Side(style=sides["right"])
+                if "right" in sides and col == end_col
+                else existing.right
+            ),
+        )
 
 
 def _total_col_left_edges(col_axis: Axis) -> set[int]:
@@ -719,7 +722,9 @@ def render_excel(
         ) from exc
 
     wb = Workbook()
-    ws = wb.active
+    # `wb.active` is Optional in openpyxl's stubs; a freshly-constructed
+    # Workbook always has exactly one sheet, so index it directly.
+    ws = wb.worksheets[0]
     ws.title = sheet
 
     title_present = bool(table.meta.get("title"))

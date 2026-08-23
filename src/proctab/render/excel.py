@@ -158,11 +158,18 @@ class _Layout:
     functions so layout math doesn't drift between sections.
     """
     title_present: bool
-    H: int                # number of col-axis dim header rows
+    H: int                # number of col-axis dims (header depths to walk)
+    header_rows: int      # header rows actually reserved (see below)
     n_col_leaves: int
     header_start: int     # first header row (3 if title, else 1)
-    body_start: int       # first body row (header_start + H)
+    body_start: int       # first body row (header_start + header_rows)
     last_body_col: str    # Excel column letter for the last body col
+
+    # `header_rows` is normally `H`. The exception is a col axis with no
+    # dims: there is no header depth to walk, but a resolved row-dim
+    # label still needs somewhere to go, so one row is reserved to carry
+    # it (matching the HTML renderer's corner-only header row). Without
+    # a label that shape reserves nothing, exactly as before.
 
 
 # ---------------------------------------------------------------------------
@@ -419,8 +426,13 @@ def _write_thead(ws, col_axis, layout: _Layout, *,
     """
     H = layout.H
     if H == 0:
-        # Empty col axis — no headers to emit. Title row stays bare; the
-        # body section is also empty.
+        # No col dims, so there are no header depths to walk. A resolved
+        # row-dim label still belongs in the corner though, and
+        # `header_rows` has reserved a row for it — write it there rather
+        # than dropping it while column A stays sized for it.
+        if corner_text:
+            cell = _write_text_cell(ws, layout.header_start, 1, corner_text)
+            _apply_style(cell, ["col_header"])
         return
 
     left_edges = _total_col_left_edges(col_axis)
@@ -699,14 +711,17 @@ def render_excel(
 
     title_present = bool(table.meta.get("title"))
     H = len(table.col_axis.dims)
+    corner_text = corner_label(table)
+    header_rows = H if H else (1 if corner_text else 0)
     n_col_leaves = len(table.col_axis.leaves())
     header_start = 3 if title_present else 1
-    body_start = header_start + H
+    body_start = header_start + header_rows
     last_body_col = get_column_letter(max(1, 1 + n_col_leaves))
 
     layout = _Layout(
         title_present=title_present,
         H=H,
+        header_rows=header_rows,
         n_col_leaves=n_col_leaves,
         header_start=header_start,
         body_start=body_start,
@@ -714,8 +729,7 @@ def render_excel(
     )
 
     _write_title(ws, table, layout)
-    _write_thead(ws, table.col_axis, layout,
-                 corner_text=corner_label(table))
+    _write_thead(ws, table.col_axis, layout, corner_text=corner_text)
     body_end = _write_tbody(ws, table, layout)
     _write_tfoot(ws, table, layout, body_end)
 

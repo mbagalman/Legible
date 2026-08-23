@@ -46,6 +46,12 @@ def render_text(table: Table, *, col_width: int = 12) -> str:
         out.write(f"{title}\n\n")
 
     n_header_levels = len(col_axis.dims)
+    if n_header_levels == 0 and corner:
+        # No col dims means the header loop below never runs, so a corner
+        # label would vanish while `label_width` still reserved room for
+        # it. Emit a corner-only header line instead — matching the HTML
+        # renderer, which emits a corner-only header row for this shape.
+        out.write(corner.ljust(label_width).rstrip() + "\n")
     for d in range(1, n_header_levels + 1):
         # The innermost header line carries the corner label (rule 4 of
         # docs/DIMENSION_LABELS.md); a blank corner keeps prior output.

@@ -24,6 +24,7 @@ from proctab._categories import (
     column_needs_nan_predicate,
     is_null,
     normalize,
+    reject_signaling_nan,
     resolve_categories,
 )
 from proctab._engine import wrap
@@ -1535,7 +1536,11 @@ def tabulate(
 
     Raises:
         ValueError: invalid argument combinations (no rows, too many
-            row/col dims, duplicate keys, innermost-dim subtotal, etc.).
+            row/col dims, duplicate keys, innermost-dim subtotal, etc.),
+            or a grouping / metric column containing `Decimal("sNaN")` —
+            a signaling NaN cannot be aggregated, and is reported rather
+            than silently treated as missing (quiet `Decimal("NaN")` is
+            fine).
         TypeError: bad key forms or non-DataFrame input.
         KeyError: a named row/col/metric column is not present in `data`.
         NotImplementedError: `weight=` or `test=` supplied (v0.2).
@@ -1566,8 +1571,12 @@ def tabulate(
 
     nw_df = wrap(data, required_columns=required)
 
-    data_result = aggregate_data_cells(nw_df, spec)
-    totals_result = aggregate_totals(nw_df, spec, data_result)
+    # The aggregation passes are the only steps that read column values,
+    # so they are the only ones that can trip over a signaling Decimal
+    # NaN — in a grouping key or in a metric.
+    with reject_signaling_nan(nw_df, required):
+        data_result = aggregate_data_cells(nw_df, spec)
+        totals_result = aggregate_totals(nw_df, spec, data_result)
     assembled = assemble_body(data_result, totals_result, spec)
     axes = build_tabulate_axes(data_result, spec)
 

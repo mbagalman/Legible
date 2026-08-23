@@ -21,6 +21,7 @@ import numpy as np
 
 from proctab._categories import (
     normalize as _normalize,
+    reject_signaling_nan,
     resolve_categories,
 )
 from proctab._engine import wrap
@@ -801,7 +802,10 @@ def freq(
 
     Raises:
         ValueError: invalid argument combinations (no keys, 3+ keys,
-            duplicate keys, `observed=False` without `levels=`, etc.).
+            duplicate keys, `observed=False` without `levels=`, etc.), or
+            a grouping column containing `Decimal("sNaN")` — a signaling
+            NaN cannot be grouped, and is reported rather than silently
+            treated as missing (quiet `Decimal("NaN")` is fine).
         TypeError: mixed positional/list key forms or non-DataFrame input.
         KeyError: a named grouping column is not present in `data`.
         NotImplementedError: `weight=` or `test=` supplied (v0.2 features).
@@ -824,7 +828,10 @@ def freq(
         test=test,
     )
     nw_df = wrap(data, required_columns=spec.keys)
-    counts = aggregate_counts(nw_df, spec)
+    # Aggregation is the only step that reads column values, so it is the
+    # only one that can trip over a signaling Decimal NaN.
+    with reject_signaling_nan(nw_df, spec.keys):
+        counts = aggregate_counts(nw_df, spec)
     percents = derive_percentages(counts, spec)
     axes = build_axes(percents, spec)
 

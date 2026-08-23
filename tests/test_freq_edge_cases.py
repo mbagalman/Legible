@@ -12,7 +12,7 @@ checks via wrap() automatically.
 
 from __future__ import annotations
 
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 
 import numpy as np
 import pytest
@@ -423,6 +423,106 @@ class TestDecimalNaNGrouping:
         assert not is_null(Decimal("1.5"))
 
 
+# === Decimal("sNaN") is rejected with an actionable error ==================
+
+
+class TestSignalingNaNRejected:
+    """A signaling NaN raises on any comparison, so pandas cannot group
+    or aggregate a column holding one — `factorize`/`isna` blow up with a
+    bare `decimal.InvalidOperation` naming nothing. proctab does not
+    silently coerce it to missing (that would defeat the only thing the
+    value exists to do); it reports which column and row to fix.
+    """
+
+    def _df(self, n_leading, key="k"):
+        pd = pytest.importorskip("pandas")
+        return pd.DataFrame({key: ["a"] * n_leading + [Decimal("sNaN")]})
+
+    # n=1 lands in narwhals' Object inference, n=120 past its 100-value
+    # sample window in String — both must be caught.
+    @pytest.mark.parametrize("n_leading", [1, 120])
+    def test_freq_raises_value_error_naming_column_and_row(self, n_leading):
+        with pytest.raises(ValueError) as excinfo:
+            pt.freq(self._df(n_leading), "k",
+                    levels={"k": ["a"]}, dropna=False)
+        msg = str(excinfo.value)
+        assert "'k'" in msg
+        assert f"row position {n_leading}" in msg
+        assert "Decimal('sNaN')" in msg
+
+    def test_error_chains_the_original_invalid_operation(self):
+        with pytest.raises(ValueError) as excinfo:
+            pt.freq(self._df(120), "k", levels={"k": ["a"]}, dropna=False)
+        assert isinstance(excinfo.value.__cause__, InvalidOperation)
+
+    def test_error_suggests_a_concrete_remedy(self):
+        with pytest.raises(ValueError) as excinfo:
+            pt.freq(self._df(120), "k", levels={"k": ["a"]}, dropna=False)
+        msg = str(excinfo.value)
+        assert "is_snan()" in msg
+        assert "Decimal('NaN') or None" in msg
+
+    def test_tabulate_catches_it_in_a_grouping_key(self):
+        with pytest.raises(ValueError, match=r"contains Decimal\('sNaN'\)"):
+            pt.tabulate(self._df(120), rows="k", values={"k": "count"})
+
+    def test_tabulate_catches_it_in_a_metric_column(self):
+        pd = pytest.importorskip("pandas")
+        df = pd.DataFrame({
+            "g": ["a"] * 120 + ["b"],
+            "v": [1.0] * 120 + [Decimal("sNaN")],
+        })
+        with pytest.raises(ValueError) as excinfo:
+            pt.tabulate(df, rows="g", values={"v": "sum"})
+        assert "'v'" in str(excinfo.value)
+
+    # unique() raises TypeError out of the hashtable while isna() raises
+    # InvalidOperation, so both are caught — but only rewritten when a
+    # signaling NaN is actually present.
+    @pytest.mark.parametrize("exc_type", [InvalidOperation, TypeError])
+    def test_unrelated_exceptions_are_not_swallowed(self, exc_type):
+        pd = pytest.importorskip("pandas")
+        from proctab._categories import reject_signaling_nan
+        from proctab._engine import wrap
+        nw_df = wrap(pd.DataFrame({"k": ["a", "b"]}))
+        with pytest.raises(exc_type, match="unrelated"):
+            with reject_signaling_nan(nw_df, ["k"]):
+                raise exc_type("unrelated failure")
+
+    def test_diagnostic_scan_skips_numeric_columns(self):
+        # A Python Decimal cannot live in a numeric column, so those are
+        # skipped rather than materialized — this keeps the error path
+        # cheap on wide numeric frames.
+        pd = pytest.importorskip("pandas")
+        from proctab._categories import _find_signaling_nan
+        from proctab._engine import wrap
+        nw_df = wrap(pd.DataFrame({
+            "n": [1, 2],
+            "f": [1.5, 2.5],
+            "o": pd.Series([Decimal("sNaN"), Decimal("1")], dtype=object),
+        }))
+        assert _find_signaling_nan(nw_df, ["n", "f"]) is None
+        assert _find_signaling_nan(nw_df, ["n", "o"]) == ("o", 0)
+
+    def test_missing_columns_are_ignored_by_the_scan(self):
+        pd = pytest.importorskip("pandas")
+        from proctab._categories import _find_signaling_nan
+        from proctab._engine import wrap
+        nw_df = wrap(pd.DataFrame({"k": ["a", "b"]}))
+        assert _find_signaling_nan(nw_df, ["nope"]) is None
+
+    def test_quiet_decimal_nan_is_unaffected(self):
+        # Only *signaling* NaN is rejected; quiet NaN still counts as
+        # missing and routes to the Missing category as before.
+        pd = pytest.importorskip("pandas")
+        df = pd.DataFrame({"k": [Decimal("1"), Decimal("2"), Decimal("NaN")]})
+        table = pt.freq(df, "k", dropna=False, totals=False)
+        cats = table.row_axis.dims[0].categories
+        assert cats[-1].value is None
+        assert cats[-1].label == "Missing"
+        np.testing.assert_array_equal(table.body[:, 0], [1, 1, 1])
+
+
 # === column_has_nulls: vectorized fast path must match the scalar rules ====
 
 
@@ -469,15 +569,22 @@ class TestColumnHasNulls:
         df = self._wrap(pd.DataFrame({"a": pd.to_datetime([None, "2020-01-01"])}))
         assert column_has_nulls(df, "a") is True
 
-    def test_object_column_with_signaling_decimal_nan(self):
-        # pandas' vectorized isna() raises decimal.InvalidOperation on
-        # Decimal("sNaN"), so Object columns must not take that path.
+    @pytest.mark.parametrize("n_leading", [1, 120])
+    def test_signaling_decimal_nan_raises_invalid_operation(self, n_leading):
+        # pandas' vectorized isna() compares `val != val`, which raises on
+        # a signaling NaN. column_has_nulls lets that through by design;
+        # freq()/tabulate() translate it (see TestSignalingNaNRejected).
+        # Both dtype-inference regimes are covered: narwhals samples the
+        # first 100 values, so a long run of strings reports String while
+        # a short column reports Object.
         pd = pytest.importorskip("pandas")
         from proctab._categories import column_has_nulls
         df = self._wrap(pd.DataFrame({
-            "a": pd.Series([Decimal("sNaN"), Decimal("1")], dtype=object),
+            "a": pd.Series(["x"] * n_leading + [Decimal("sNaN")],
+                           dtype=object),
         }))
-        assert column_has_nulls(df, "a") is True
+        with pytest.raises(InvalidOperation):
+            column_has_nulls(df, "a")
 
     def test_object_column_without_nulls(self):
         pd = pytest.importorskip("pandas")

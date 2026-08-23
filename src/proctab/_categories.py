@@ -11,8 +11,9 @@ Internal — not part of the public API.
 from __future__ import annotations
 
 import math
-from collections.abc import Mapping, Sequence
-from decimal import Decimal
+from collections.abc import Iterator, Mapping, Sequence
+from contextlib import contextmanager
+from decimal import Decimal, InvalidOperation
 from numbers import Real
 from types import ModuleType
 from typing import Any
@@ -81,30 +82,94 @@ def normalize(value: Any) -> Any:
     return None if is_null(value) else value
 
 
-def _scan_needed(nw_df: nw.DataFrame, key: str) -> bool:
-    """Return True when null detection must fall back to a Python scan.
+_SIGNALING_NAN_MESSAGE = """\
+Column {key!r} contains Decimal('sNaN') at row position {position}. A \
+signaling NaN raises on any comparison, so pandas cannot group or \
+aggregate the column. Replace it with Decimal('NaN') or None first, e.g.:
 
-    Narwhals delegates ``is_null()`` to the backend, and pandas' vectorized
-    ``isna()`` evaluates ``val != val`` on object elements — which *raises*
-    ``decimal.InvalidOperation`` for a signaling ``Decimal("sNaN")``. Only
-    Object columns can hold one, so they take the scalar path; every other
-    dtype is safe to test with a vectorized expression.
+    df[{key!r}] = df[{key!r}].map(
+        lambda v: None if isinstance(v, Decimal) and v.is_snan() else v
+    )
+
+Quiet Decimal('NaN') needs no change — it already counts as missing."""
+
+
+def _find_signaling_nan(
+    nw_df: nw.DataFrame, columns: Sequence[str],
+) -> tuple[str, int] | None:
+    """Locate the first ``Decimal("sNaN")`` among `columns`.
+
+    Returns ``(column_name, row_position)``, or None if there is none.
+    Only ever called after an operation has already failed, so the scan
+    costs nothing on the happy path.
+
+    Numeric columns are skipped: a Python ``Decimal`` object cannot
+    survive in one, and skipping them keeps the error path cheap on wide
+    numeric frames — where the exception being diagnosed is most likely
+    unrelated to signaling NaN anyway. Only ``is_numeric()`` is used for
+    the test; ``is_temporal()`` / ``is_boolean()`` do not exist on the
+    narwhals floor pinned in pyproject.toml.
     """
-    return nw_df.schema.get(key) == nw.Object
+    for key in columns:
+        if key not in nw_df.columns:
+            continue
+        dtype = nw_df.schema.get(key)
+        if dtype is not None and dtype.is_numeric():
+            continue
+        for position, value in enumerate(nw_df[key].to_list()):
+            if isinstance(value, Decimal) and value.is_snan():
+                return key, position
+    return None
+
+
+@contextmanager
+def reject_signaling_nan(
+    nw_df: nw.DataFrame, columns: Sequence[str],
+) -> Iterator[None]:
+    """Translate a signaling-NaN blowup into an actionable error.
+
+    A signaling NaN raises the moment it is touched, so pandas fails on
+    one from several different places — ``isna()`` (which compares
+    ``val != val``) raises ``decimal.InvalidOperation`` from ``groupby``,
+    ``factorize``, and our own null checks, while ``unique()`` raises
+    ``TypeError`` out of the hashtable. Neither names a column, a row, or
+    a remedy. Catch both, locate the value, and say what to do about it.
+
+    The exception is only rewritten when a signaling NaN is actually
+    found in `columns`; anything else — including every unrelated
+    ``TypeError`` — propagates untouched.
+
+    proctab does not silently coerce a signaling NaN to missing: that
+    would defeat the one thing the value exists to do. Quiet
+    ``Decimal("NaN")`` is unaffected and still counts as missing.
+    """
+    try:
+        yield
+    except (InvalidOperation, TypeError) as exc:
+        found = _find_signaling_nan(nw_df, columns)
+        if found is None:
+            raise
+        key, position = found
+        raise ValueError(
+            _SIGNALING_NAN_MESSAGE.format(key=key, position=position)
+        ) from exc
 
 
 def column_has_nulls(nw_df: nw.DataFrame, key: str) -> bool:
     """Engine-agnostic null check across the entire column.
 
-    Vectorized where the backend allows it, since this runs over the full
-    column and materializing it as Python scalars costs ~300x more on
-    million-row frames. ``is_null()`` alone is not enough: polars treats a
-    float NaN as a value rather than a null, so float columns also need an
-    ``is_nan()`` pass to stay consistent with ``is_null()`` above.
-    """
-    if _scan_needed(nw_df, key):
-        return any(is_null(v) for v in nw_df[key].to_list())
+    Vectorized: this runs over the full column, and materializing it as
+    Python scalars costs ~300x more on million-row frames. ``is_null()``
+    alone is not enough — polars treats a float NaN as a value rather
+    than a null, so float columns also need an ``is_nan()`` pass to stay
+    consistent with ``is_null()`` above.
 
+    On a pandas column holding a signaling ``Decimal("sNaN")`` this
+    raises ``decimal.InvalidOperation``, since pandas' ``isna()``
+    compares ``val != val``. That is deliberate: such a column cannot be
+    grouped by pandas at all, and the public entry points wrap this in
+    `reject_signaling_nan()` to report it usefully.
+    """
     series = nw_df[key]
     if bool(series.is_null().any()):
         return True

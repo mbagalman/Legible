@@ -882,11 +882,11 @@ def _body_end(table) -> int:
 
     Empty col-axis tables return body_start - 1 (no body rows).
     """
-    from proctab.render.excel import _walk_nonroot
+    from proctab.render._shared import walk_nonroot
     bs = _body_start(table)
     if len(table.col_axis.leaves()) == 0:
         return bs - 1
-    n_body_rows = sum(1 for _ in _walk_nonroot(table.row_axis.tree))
+    n_body_rows = sum(1 for _ in walk_nonroot(table.row_axis.tree))
     return bs + n_body_rows - 1
 
 

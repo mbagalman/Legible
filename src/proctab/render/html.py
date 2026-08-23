@@ -27,6 +27,11 @@ from proctab.model import (
     TotalMarker,
     ValueKind,
 )
+from proctab.render._shared import (
+    corner_label,
+    nodes_at_depth,
+    walk_nonroot,
+)
 
 
 # ---------------------------------------------------------------------------
@@ -232,25 +237,6 @@ def _build_css() -> str:
 # ---------------------------------------------------------------------------
 
 
-def _nodes_at_depth(root: Node, depth: int) -> list[Node]:
-    if root.depth == depth:
-        return [root]
-    if root.children is None:
-        return []
-    out: list[Node] = []
-    for child in root.children:
-        out.extend(_nodes_at_depth(child, depth))
-    return out
-
-
-def _walk_nonroot(node: Node):
-    if node.depth > 0:
-        yield node
-    if node.children is not None:
-        for child in node.children:
-            yield from _walk_nonroot(child)
-
-
 def _node_label(node: Node) -> str:
     if node.label is not None:
         return node.label
@@ -277,21 +263,6 @@ def _col_header_class(node: Node) -> str:
     if node.role == "subtotal":
         return "proctab-col-subtotal"
     return "proctab-col-data"
-
-
-def _corner_label(table: Table) -> str:
-    """Resolve the corner-cell text per docs/DIMENSION_LABELS.md.
-
-    Each row category dim resolves via ``table.labels[dim.name]`` (the
-    post-construction override) falling back to ``Dimension.label``.
-    Blank when nothing resolves; once any dim resolves, every dim
-    contributes (resolved label, else its name), joined with " / ".
-    """
-    dims = [d for d in table.row_axis.dims if d.kind == "category"]
-    resolved = [table.labels.get(d.name) or d.label for d in dims]
-    if not any(resolved):
-        return ""
-    return " / ".join(r or d.name for r, d in zip(resolved, dims))
 
 
 def _corner_th(
@@ -348,7 +319,7 @@ def _render_thead(
                 _corner_th(n_header_rows, text=corner_text,
                            style_for=style_for)
             )
-        for node in _nodes_at_depth(col_axis.tree, d):
+        for node in nodes_at_depth(col_axis.tree, d):
             cells.append(
                 _col_th(node, is_innermost=is_innermost, style_for=style_for)
             )
@@ -509,7 +480,7 @@ def _render_tbody(table: Table, *, style_for: StyleResolver) -> str:
 
     rows: list[str] = []
     leaf_idx = 0
-    for node in _walk_nonroot(table.row_axis.tree):
+    for node in walk_nonroot(table.row_axis.tree):
         if node.children is None:
             rows.append(
                 _render_leaf_row(
@@ -609,7 +580,7 @@ def _render_fragment(table: Table, *, style_for: StyleResolver) -> str:
     """
     n_total_cols = 1 + len(table.col_axis.leaves())
     caption = _render_caption(table.meta, style_for=style_for)
-    thead = _render_thead(table.col_axis, corner_text=_corner_label(table),
+    thead = _render_thead(table.col_axis, corner_text=corner_label(table),
                           style_for=style_for)
     tbody = _render_tbody(table, style_for=style_for)
     tfoot = _render_tfoot(table.meta, n_total_cols, style_for=style_for)

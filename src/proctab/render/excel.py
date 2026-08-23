@@ -33,6 +33,11 @@ from proctab.model import (
     TotalMarker,
     ValueKind,
 )
+from proctab.render._shared import (
+    corner_label,
+    nodes_at_depth,
+    walk_nonroot,
+)
 
 
 # ---------------------------------------------------------------------------
@@ -158,26 +163,6 @@ class _Layout:
     header_start: int     # first header row (3 if title, else 1)
     body_start: int       # first body row (header_start + H)
     last_body_col: str    # Excel column letter for the last body col
-
-
-def _nodes_at_depth(root: Node, depth: int) -> list[Node]:
-    if root.depth == depth:
-        return [root]
-    if root.children is None:
-        return []
-    out: list[Node] = []
-    for child in root.children:
-        out.extend(_nodes_at_depth(child, depth))
-    return out
-
-
-def _walk_nonroot(node: Node):
-    """Pre-order traversal yielding every non-root node (interior + leaf)."""
-    if node.depth > 0:
-        yield node
-    if node.children is not None:
-        for child in node.children:
-            yield from _walk_nonroot(child)
 
 
 # ---------------------------------------------------------------------------
@@ -324,7 +309,7 @@ def _total_col_left_edges(col_axis: Axis) -> set[int]:
 
     edges: set[int] = set()
     pos = 2  # column B (first body col); column A is the row-label column
-    for node in _nodes_at_depth(col_axis.tree, 1):
+    for node in nodes_at_depth(col_axis.tree, 1):
         if node.role == "total":
             edges.add(pos)
         pos += node.span
@@ -344,21 +329,6 @@ def _node_label(node: Node) -> str:
     if isinstance(el, SubtotalMarker):
         return f"{el.at_dim} Subtotal"
     return ""
-
-
-def _corner_label(table: Table) -> str:
-    """Resolve the corner-cell text per docs/DIMENSION_LABELS.md.
-
-    Each row category dim resolves via ``table.labels[dim.name]`` (the
-    post-construction override) falling back to ``Dimension.label``.
-    Blank when nothing resolves; once any dim resolves, every dim
-    contributes (resolved label, else its name), joined with " / ".
-    """
-    dims = [d for d in table.row_axis.dims if d.kind == "category"]
-    resolved = [table.labels.get(d.name) or d.label for d in dims]
-    if not any(resolved):
-        return ""
-    return " / ".join(r or d.name for r, d in zip(resolved, dims))
 
 
 # ---------------------------------------------------------------------------
@@ -383,10 +353,10 @@ def _col_a_width(table: Table) -> float:
     contribution. Floored at `_ROW_LABEL_MIN_WIDTH`, capped at
     `_ROW_LABEL_MAX_WIDTH`. Returns the default for empty row axes."""
     widths: list[int] = []
-    corner = _corner_label(table)
+    corner = corner_label(table)
     if corner:
         widths.append(len(corner) + 2)
-    for node in _walk_nonroot(table.row_axis.tree):
+    for node in walk_nonroot(table.row_axis.tree):
         label = _node_label(node)
         indent = max(node.depth - 1, 0)
         # +2 padding so the label doesn't touch the column edge.
@@ -458,7 +428,7 @@ def _write_thead(ws, col_axis, layout: _Layout, *,
     for d in range(1, H + 1):
         row = layout.header_start + d - 1
         col = 2  # column A is the blank corner; first content in column B
-        for node in _nodes_at_depth(col_axis.tree, d):
+        for node in nodes_at_depth(col_axis.tree, d):
             cell = _write_text_cell(ws, row, col, _node_label(node))
 
             role_keys = ["col_header"]
@@ -536,7 +506,7 @@ def _write_tbody(ws, table: Table, layout: _Layout) -> int:
     leaf_idx = 0
     body_end = layout.body_start - 1  # if no body rows emitted
 
-    for node in _walk_nonroot(table.row_axis.tree):
+    for node in walk_nonroot(table.row_axis.tree):
         # Row-role modifiers used by both the row label and (for leaves)
         # every body cell on this row. Interior (group-header) nodes
         # carry role="data" so no modifier kicks in.
@@ -745,7 +715,7 @@ def render_excel(
 
     _write_title(ws, table, layout)
     _write_thead(ws, table.col_axis, layout,
-                 corner_text=_corner_label(table))
+                 corner_text=corner_label(table))
     body_end = _write_tbody(ws, table, layout)
     _write_tfoot(ws, table, layout, body_end)
 

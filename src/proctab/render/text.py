@@ -18,6 +18,11 @@ from proctab.model import (
     Table,
     TotalMarker,
 )
+from proctab.render._shared import (
+    corner_label,
+    nodes_at_depth,
+    walk_nonroot,
+)
 
 
 def render_text(table: Table, *, col_width: int = 12) -> str:
@@ -27,7 +32,7 @@ def render_text(table: Table, *, col_width: int = 12) -> str:
     col_leaves = col_axis.leaves()
     n_cols = len(col_leaves)
 
-    corner = _corner_label(table)
+    corner = corner_label(table)
     label_width = _row_label_width(row_axis)
     if corner:
         label_width = max(label_width, len(corner) + 2)
@@ -53,7 +58,7 @@ def render_text(table: Table, *, col_width: int = 12) -> str:
     out.write("─" * full_width + "\n")
 
     row_leaf_index = 0
-    for node in _walk_nonroot(row_axis.tree):
+    for node in walk_nonroot(row_axis.tree):
         indent = "  " * (node.depth - 1)
         label = _node_label(node)
 
@@ -87,52 +92,18 @@ def render_text(table: Table, *, col_width: int = 12) -> str:
     return out.getvalue()
 
 
-def _walk_nonroot(node: Node):
-    if node.depth > 0:
-        yield node
-    if node.children is not None:
-        for child in node.children:
-            yield from _walk_nonroot(child)
-
-
-def _nodes_at_depth(root: Node, depth: int) -> list[Node]:
-    if root.depth == depth:
-        return [root]
-    if root.children is None:
-        return []
-    out: list[Node] = []
-    for child in root.children:
-        out.extend(_nodes_at_depth(child, depth))
-    return out
-
-
 def _format_col_header_level(axis: Axis, depth: int, col_width: int) -> str:
     parts: list[str] = []
-    for node in _nodes_at_depth(axis.tree, depth):
+    for node in nodes_at_depth(axis.tree, depth):
         label = _node_label(node)
         cell_width = node.span * col_width
         parts.append(label.center(cell_width))
     return "".join(parts)
 
 
-def _corner_label(table: Table) -> str:
-    """Resolve the corner-cell text per docs/DIMENSION_LABELS.md.
-
-    Each row category dim resolves via ``table.labels[dim.name]`` (the
-    post-construction override) falling back to ``Dimension.label``.
-    Blank when nothing resolves; once any dim resolves, every dim
-    contributes (resolved label, else its name), joined with " / ".
-    """
-    dims = [d for d in table.row_axis.dims if d.kind == "category"]
-    resolved = [table.labels.get(d.name) or d.label for d in dims]
-    if not any(resolved):
-        return ""
-    return " / ".join(r or d.name for r, d in zip(resolved, dims))
-
-
 def _row_label_width(row_axis: Axis, *, min_width: int = 16) -> int:
     max_w = min_width
-    for node in _walk_nonroot(row_axis.tree):
+    for node in walk_nonroot(row_axis.tree):
         indent_len = 2 * (node.depth - 1)
         candidate = indent_len + len(_node_label(node)) + 2
         if candidate > max_w:

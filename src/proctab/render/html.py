@@ -397,7 +397,7 @@ def _cell_role(row_role: str, col_role: str) -> str:
     return col_role
 
 
-def _data_value_attr(value: object) -> str:
+def _data_value_attr(value: float) -> str:
     """Format the `data-value` attribute for a finite-PRESENT cell.
 
     Returns the attribute fragment (` data-value="..."`) or `""` when
@@ -412,7 +412,7 @@ def _data_value_attr(value: object) -> str:
 
 
 def _render_td(
-    value: object,
+    value: float,
     missing_code: int,
     fmt: str | None,
     value_kind: ValueKind,

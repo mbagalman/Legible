@@ -14,6 +14,7 @@ import math
 from collections.abc import Mapping, Sequence
 from decimal import Decimal
 from numbers import Real
+from types import ModuleType
 from typing import Any
 
 import narwhals.stable.v1 as nw
@@ -24,9 +25,12 @@ from proctab.model import Category
 # Lazy pandas reference for pd.NA / pd.NaT singleton checks. Pandas is a
 # dev dep, not a runtime dep, but if a caller is using a pandas-flavored
 # DataFrame they have pandas installed by definition.
+_pd: ModuleType | None
 try:
-    import pandas as _pd
-except ImportError:
+    import pandas
+
+    _pd = pandas
+except ImportError:  # pragma: no cover - pandas absent
     _pd = None
 
 

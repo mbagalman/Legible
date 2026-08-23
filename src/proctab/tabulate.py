@@ -33,6 +33,7 @@ from proctab.model import (
     Dimension,
     MissingReason,
     Node,
+    NodeRole,
     SubtotalMarker,
     Table,
     TotalMarker,
@@ -681,7 +682,7 @@ def _filter_to_displayed_domain(
 
 def _group_flat_index(
     row: dict,
-    keys: tuple[str, ...],
+    keys: Sequence[str],
     idx_maps: list[dict],
     dim_sizes: list[int],
 ) -> int | None:
@@ -1124,16 +1125,41 @@ def _select_section(
             data_result.stat_values, data_result.row_count, data_result.nonnull_count,
         )
     if rr == "data" and cr == "total":
-        return totals_result.grand_col  # type: ignore[return-value]
-    if rr == "subtotal" and cr == "data":
-        return totals_result.subtotals_data_cols[row_entry.subtotal_dim]
-    if rr == "subtotal" and cr == "total":
-        return totals_result.subtotals_total_col[row_entry.subtotal_dim]
+        return _require_section(totals_result.grand_col, "grand_col", rr, cr)
+    if rr == "subtotal":
+        dim = row_entry.subtotal_dim
+        if dim is None:
+            raise RuntimeError(
+                "RowLeafEntry with role='subtotal' must carry subtotal_dim."
+            )
+        if cr == "data":
+            return totals_result.subtotals_data_cols[dim]
+        if cr == "total":
+            return totals_result.subtotals_total_col[dim]
     if rr == "total" and cr == "data":
-        return totals_result.grand_row  # type: ignore[return-value]
+        return _require_section(totals_result.grand_row, "grand_row", rr, cr)
     if rr == "total" and cr == "total":
-        return totals_result.grand_cell  # type: ignore[return-value]
+        return _require_section(totals_result.grand_cell, "grand_cell", rr, cr)
     raise RuntimeError(f"Unhandled (row, col) role pair: ({rr}, {cr})")
+
+
+def _require_section(
+    section: SectionResult | None, name: str, row_role: str, col_role: str,
+) -> SectionResult:
+    """Assert that a total section the layout asked for was computed.
+
+    The `TotalsResult` grand-total fields are None when the corresponding
+    total was not requested (or had no rows to aggregate). A layout entry
+    with a total role is only emitted alongside its section, so a None
+    here means layout and aggregation disagree — surface that directly
+    rather than letting the None reach array indexing.
+    """
+    if section is None:
+        raise RuntimeError(
+            f"TotalsResult.{name} is None but the layout emitted a "
+            f"({row_role}, {col_role}) cell that needs it."
+        )
+    return section
 
 
 def _section_indices(
@@ -1141,9 +1167,9 @@ def _section_indices(
 ) -> tuple[int, int]:
     """Compute (r_idx, c_idx) into the selected section's arrays."""
     if row_entry.role == "data":
-        r = row_entry.data_row_idx
+        r = _require_row_idx(row_entry.data_row_idx, "data_row_idx")
     elif row_entry.role == "subtotal":
-        r = row_entry.subtotal_row_idx
+        r = _require_row_idx(row_entry.subtotal_row_idx, "subtotal_row_idx")
     else:  # total
         r = 0
 
@@ -1153,6 +1179,20 @@ def _section_indices(
         c = 0
 
     return r, c
+
+
+def _require_row_idx(idx: int | None, field_name: str) -> int:
+    """Assert that the row index `role` designates as meaningful is set.
+
+    `RowLeafEntry.role` selects which index field applies; the others stay
+    None. A None here means the entry was built with a role its fields
+    don't back.
+    """
+    if idx is None:
+        raise RuntimeError(
+            f"RowLeafEntry is missing {field_name} required by its role."
+        )
+    return idx
 
 
 class _SectionView:
@@ -1356,7 +1396,7 @@ def _build_col_axis(
 
 def _col_outer_branch(
     outer_path: tuple,
-    outer_role: str,
+    outer_role: NodeRole,
     label: str | None,
     spec: TabSpec,
     data_result: AggregateResult,
@@ -1378,7 +1418,7 @@ def _col_outer_branch(
 
 def _metric_branches(
     parent_path: tuple,
-    parent_role: str,
+    parent_role: NodeRole,
     spec: TabSpec,
     data_result: AggregateResult,
 ) -> list[Node]:
@@ -1420,8 +1460,13 @@ def _per_col_leaf_metadata(
     value_kinds: list[ValueKind] = []
     formats: list[str | None] = []
     for leaf in col_axis.leaves():
-        stat_name = leaf.path[-1].value
-        vk, fmt = STAT_DEFAULTS[stat_name]
+        stat_element = leaf.path[-1]
+        if not isinstance(stat_element, Category):
+            raise RuntimeError(
+                f"Col leaf path must end in a stat Category; "
+                f"got {stat_element!r}."
+            )
+        vk, fmt = STAT_DEFAULTS[stat_element.value]
         value_kinds.append(vk)
         formats.append(fmt)
     return tuple(value_kinds), tuple(formats)

@@ -20,6 +20,7 @@ from proctab.model import (
     SubtotalMarker,
     Table,
     TotalMarker,
+    ValueKind,
 )
 
 
@@ -165,7 +166,9 @@ def example_1b_two_way_freq() -> Table:
     missing = np.zeros(body.shape, dtype=np.uint8)
 
     formats = ("{:.0f}", "{:.1f}%", "{:.1f}%", "{:.1f}%") * 3
-    value_kinds = ("count", "percent", "percent", "percent") * 3
+    value_kinds: tuple[ValueKind, ...] = (
+        ("count", "percent", "percent", "percent") * 3
+    )
 
     return Table(
         row_axis=row_axis,
@@ -253,7 +256,9 @@ def example_2_tabulate() -> Table:
     body[4, 11] = 0.0
 
     formats = ("{:,.0f}", "{:,.1f}", "{:.1%}") * 4
-    value_kinds = ("sum", "mean", "weighted_mean") * 4
+    value_kinds: tuple[ValueKind, ...] = (
+        ("sum", "mean", "weighted_mean") * 4
+    )
 
     return Table(
         row_axis=row_axis,

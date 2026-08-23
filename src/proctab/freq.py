@@ -599,7 +599,9 @@ def build_axes(percents: PercentResult, spec: FreqSpec) -> AxisBuildResult:
     if percents.col_categories is None:
         col_axis = _build_col_axis_one_way(percents)
     else:
-        col_axis = _build_col_axis_two_way(percents, spec)
+        col_axis = _build_col_axis_two_way(
+            percents, spec, percents.col_categories,
+        )
 
     row_axis.validate()
     col_axis.validate()
@@ -665,13 +667,23 @@ def _build_col_axis_one_way(percents: PercentResult) -> Axis:
     return Axis(dims=(stat_dim,), tree=tree)
 
 
-def _build_col_axis_two_way(percents: PercentResult, spec: FreqSpec) -> Axis:
+def _build_col_axis_two_way(
+    percents: PercentResult,
+    spec: FreqSpec,
+    col_categories: tuple[Category, ...],
+) -> Axis:
+    """Build the col axis for a two-way table.
+
+    `col_categories` is passed in rather than read off `percents` because
+    it is only non-None for two-way results; the caller has already
+    established that.
+    """
     col_key = spec.keys[1]
     col_label = (spec.label or {}).get(col_key)
     col_dim = Dimension(
         name=col_key,
         kind="category",
-        categories=percents.col_categories,
+        categories=col_categories,
         observed=spec.observed,
         label=col_label,
     )
@@ -682,7 +694,7 @@ def _build_col_axis_two_way(percents: PercentResult, spec: FreqSpec) -> Axis:
     )
 
     branches: list[Node] = []
-    for cat in percents.col_categories:
+    for cat in col_categories:
         stat_leaves = tuple(
             Node(path=(cat, stat), depth=2, span=1, role="data")
             for stat in percents.stat_categories

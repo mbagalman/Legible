@@ -130,6 +130,7 @@ def empty_col_axis_table():
     that the no-label output is untouched.
     """
     import numpy as np
+
     from proctab.model import Axis, Category, Dimension, Node, Table
 
     def build(label):

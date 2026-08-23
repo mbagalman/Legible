@@ -32,15 +32,14 @@ from proctab.model import (
     Table,
 )
 from proctab.render.html import (
+    _STYLE_BY_CLASS,
     _build_css,
     _cell_role,
     _inline_styles_for,
     _no_styles,
     _resolve_format,
-    _STYLE_BY_CLASS,
     render_html,
 )
-
 
 # ---------------------------------------------------------------------------
 # Parsing helpers (will get reused by H4-H8 tests).

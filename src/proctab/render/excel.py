@@ -39,7 +39,6 @@ from proctab.render._shared import (
     walk_nonroot,
 )
 
-
 # ---------------------------------------------------------------------------
 # Format resolution (per docs/EXCEL_RENDERER.md#number-format-resolution).
 # ---------------------------------------------------------------------------

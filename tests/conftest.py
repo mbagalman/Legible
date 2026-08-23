@@ -12,7 +12,6 @@ from __future__ import annotations
 
 import pytest
 
-
 SAMPLE_DATA = {
     "region": ["West", "West", "East", "East", "South", "South", "South"],
     "product": ["A", "B", "A", "B", "A", "B", "A"],

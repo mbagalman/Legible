@@ -22,7 +22,6 @@ import narwhals.stable.v1 as nw
 
 from proctab.model import Category
 
-
 # Lazy pandas reference for pd.NA / pd.NaT singleton checks. Pandas is a
 # dev dep, not a runtime dep, but if a caller is using a pandas-flavored
 # DataFrame they have pandas installed by definition.

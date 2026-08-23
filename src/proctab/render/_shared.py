@@ -32,7 +32,9 @@ def corner_label(table: Table) -> str:
     resolved = [table.labels.get(d.name) or d.label for d in dims]
     if not any(resolved):
         return ""
-    return " / ".join(r or d.name for r, d in zip(resolved, dims))
+    return " / ".join(
+        r or d.name for r, d in zip(resolved, dims, strict=True)
+    )
 
 
 def nodes_at_depth(root: Node, depth: int) -> list[Node]:

@@ -12,6 +12,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
+from proctab._export import _build_long_format_columns
 from proctab.examples import (
     example_1_one_way_freq,
     example_1b_two_way_freq,
@@ -25,8 +26,6 @@ from proctab.model import (
     Node,
     Table,
 )
-from proctab._export import _build_long_format_columns
-
 
 # ---------------------------------------------------------------------------
 # Schema (column names and order) — engine-independent.
@@ -90,7 +89,7 @@ class TestRowMajorOrder:
             (i, j) for i in range(n_rows) for j in range(n_cols)
         ]
         actual = list(
-            zip(cols["_row_leaf_id"], cols["_col_leaf_id"])
+            zip(cols["_row_leaf_id"], cols["_col_leaf_id"], strict=True)
         )
         assert actual == expected
 
@@ -395,7 +394,7 @@ class TestToPolars:
         # PRESENT cells should have the same float value in both engines.
         pd_values = df_pd["_value"].to_list()
         pl_values = df_pl["_value"].to_list()
-        for a, b in zip(pd_values, pl_values):
+        for a, b in zip(pd_values, pl_values, strict=True):
             if a is None or a != a:  # NaN
                 assert b is None or (b != b)
             else:

@@ -27,7 +27,6 @@ from __future__ import annotations
 
 from proctab.model import Category, MissingReason, Table
 
-
 _MISSING_REASON_NAME: dict[int, str] = {
     int(MissingReason.EMPTY): "empty",
     int(MissingReason.NOT_APPLICABLE): "not_applicable",

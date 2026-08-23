@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from dataclasses import FrozenInstanceError
+
 import numpy as np
 import pytest
 
@@ -45,12 +47,12 @@ class TestEnumsAndLiterals:
 class TestFrozen:
     def test_category_is_frozen(self):
         c = Category("West")
-        with pytest.raises(Exception):
+        with pytest.raises(FrozenInstanceError):
             c.value = "East"  # type: ignore[misc]
 
     def test_dimension_is_frozen(self):
         d = Dimension(name="region", kind="category", categories=(Category("W"),))
-        with pytest.raises(Exception):
+        with pytest.raises(FrozenInstanceError):
             d.observed = False  # type: ignore[misc]
 
 

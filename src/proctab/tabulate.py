@@ -41,7 +41,6 @@ from proctab.model import (
     ValueKind,
 )
 
-
 SUPPORTED_STATS: frozenset[str] = frozenset({
     "sum", "mean", "count", "min", "max", "median",
 })
@@ -657,7 +656,7 @@ def _filter_to_displayed_domain(
     (`Category(value=None, label="Missing")`), source rows with null
     values for that key are kept; otherwise they're filtered out.
     """
-    for key, cats in zip(keys, cats_per_dim):
+    for key, cats in zip(keys, cats_per_dim, strict=True):
         values = [c.value for c in cats]
         has_null = any(v is None for v in values)
         non_nulls = [v for v in values if v is not None]
@@ -1285,7 +1284,7 @@ def _build_row_axis(
             observed=spec.observed,
             label=(spec.label or {}).get(k),
         )
-        for k, cats in zip(spec.rows, data_result.row_categories)
+        for k, cats in zip(spec.rows, data_result.row_categories, strict=True)
     )
 
     top_children: list[Node] = []
@@ -1353,7 +1352,7 @@ def _build_col_axis(
             observed=spec.observed,
             label=(spec.label or {}).get(k),
         )
-        for k, cats in zip(spec.cols, data_result.col_categories)
+        for k, cats in zip(spec.cols, data_result.col_categories, strict=True)
     )
 
     metric_cats = tuple(Category(m) for m in data_result.metric_names)

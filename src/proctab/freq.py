@@ -21,6 +21,8 @@ import numpy as np
 
 from proctab._categories import (
     normalize as _normalize,
+)
+from proctab._categories import (
     reject_signaling_nan,
     resolve_categories,
 )
@@ -35,7 +37,6 @@ from proctab.model import (
     TotalMarker,
     ValueKind,
 )
-
 
 _RESERVED_KEY_NAMES = frozenset({"_metric", "_stat"})
 """Synthetic col-axis dim names produced by `freq()` (always `_stat`,

@@ -21,6 +21,12 @@ import numpy as np
 import pytest
 
 import proctab as pt
+from proctab.examples import (
+    example_1_one_way_freq,
+    example_1b_two_way_freq,
+    example_2_tabulate_v01,
+    example_5_customized,
+)
 from proctab.render.excel import (
     _FORMAT_TRANSLATIONS,
     _KIND_DEFAULTS,
@@ -28,13 +34,6 @@ from proctab.render.excel import (
     _validate_sheet_name,
     render_excel,
 )
-from proctab.examples import (
-    example_1_one_way_freq,
-    example_1b_two_way_freq,
-    example_2_tabulate_v01,
-    example_5_customized,
-)
-
 
 # ---------------------------------------------------------------------------
 # Format resolver — priority chain.
@@ -1848,6 +1847,7 @@ class TestApplyPerimeterBordersHelper:
         # If a cell already has a left border (e.g., from in_total_col),
         # applying just top shouldn't clear the left.
         from openpyxl.styles import Border, Side
+
         from proctab.render.excel import _apply_perimeter_borders
         openpyxl = pytest.importorskip("openpyxl")
         wb = openpyxl.Workbook()

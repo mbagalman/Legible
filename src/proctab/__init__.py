@@ -7,7 +7,6 @@ model, and plain-text, HTML, and Excel renderers.
 __version__ = "0.1.0a1"
 
 from proctab.freq import freq
-from proctab.tabulate import tabulate
 from proctab.model import (
     Axis,
     Category,
@@ -26,6 +25,7 @@ from proctab.model import (
 from proctab.render.excel import render_excel
 from proctab.render.html import render_html
 from proctab.render.text import render_text
+from proctab.tabulate import tabulate
 
 __all__ = [
     "__version__",

@@ -91,9 +91,24 @@ target-version = "py310"
 
 [tool.ruff.lint]
 # Declared explicitly rather than inherited. Ruff's *default* rule set is
-# not stable across releases — 0.16 widened it from these four families to
-# sixteen, which turned a green tree red on an unrelated push without any
-# code changing. Pinning the selection here means the project's lint
+# not stable across releases — 0.16 widened it from four rule families to
+# sixteen, which turned a green tree red on a push that changed no
+# lint-relevant code. Pinning the selection here means the project's lint
 # standard changes when we change it, not when ruff ships a release.
-# Widening it is tracked as ROADMAP R6.
-select = ["E4", "E7", "E9", "F"]
+#
+# Beyond the core correctness families, rules are selected individually
+# and only where they catch a defect class this codebase can actually
+# hit (ROADMAP R6). Whole families are not enabled wholesale: the ones
+# considered and declined were dominated by judgement calls rather than
+# defects — PLR2004 (magic values, ~all of them test assertions), TRY003
+# (vanilla raise args, which the long explanatory error messages violate
+# on purpose), and RUF001-003 (ambiguous unicode, i.e. the em dashes in
+# docstrings and the box-drawing characters in the text renderer).
+select = [
+    "E4", "E7", "E9",  # pycodestyle: imports, statements, syntax
+    "F",               # pyflakes
+    "I",               # import sorting
+    "B905",            # zip() without strict= silently truncates
+    "B017",            # pytest.raises(Exception) asserts almost nothing
+    "RUF012",          # mutable class default (a real hazard for our dataclasses)
+]

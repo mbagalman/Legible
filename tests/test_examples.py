@@ -12,7 +12,6 @@ from proctab.examples import (
 )
 from proctab.render.text import render_text
 
-
 ALL_EXAMPLES = [
     ("ex1",  example_1_one_way_freq),
     ("ex1b", example_1b_two_way_freq),

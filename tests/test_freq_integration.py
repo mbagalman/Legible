@@ -11,6 +11,8 @@ Both engines (pandas, polars) run via the parametrized `df` fixtures.
 
 from __future__ import annotations
 
+from typing import ClassVar
+
 import numpy as np
 import pytest
 
@@ -43,7 +45,8 @@ class TestExample1OneWay:
     Stats: N, Pct, CumN, CumPct. Total row included.
     """
 
-    COUNTS = [("West", 45), ("East", 52), ("South", 28), ("North", 25)]
+    COUNTS: ClassVar = [("West", 45), ("East", 52), ("South", 28),
+                        ("North", 25)]
 
     @pytest.fixture(params=["pandas", "polars"])
     def df(self, request):
@@ -117,7 +120,7 @@ class TestExample1bTwoWay:
     → 130 records. Stats: N, Row%, Col%, Tot%. Total row + Total col.
     """
 
-    CELL_COUNTS = [
+    CELL_COUNTS: ClassVar = [
         ("West",  "Widget A", 20),
         ("West",  "Widget B", 25),
         ("East",  "Widget A", 30),

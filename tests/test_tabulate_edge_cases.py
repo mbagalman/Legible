@@ -23,7 +23,6 @@ import pytest
 import proctab as pt
 from proctab.model import MissingReason
 
-
 # === Empty DataFrame =======================================================
 
 

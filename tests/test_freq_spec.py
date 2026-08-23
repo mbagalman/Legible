@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from dataclasses import FrozenInstanceError
+
 import numpy as np
 import pytest
 
@@ -36,7 +38,7 @@ class TestFreqSpec:
 
     def test_frozen(self):
         spec = FreqSpec(keys=("region",))
-        with pytest.raises(Exception):
+        with pytest.raises(FrozenInstanceError):
             spec.totals = False  # type: ignore[misc]
 
 

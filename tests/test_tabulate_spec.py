@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from dataclasses import FrozenInstanceError
+
 import numpy as np
 import pytest
 
@@ -43,7 +45,7 @@ class TestTabSpec:
 
     def test_frozen(self):
         spec = TabSpec(rows=("x",), values_spec=(("y", "sum"),))
-        with pytest.raises(Exception):
+        with pytest.raises(FrozenInstanceError):
             spec.totals = False  # type: ignore[misc]
 
 

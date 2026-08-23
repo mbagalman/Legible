@@ -6,6 +6,8 @@ isolate the percentage math from the aggregation kernel.
 
 from __future__ import annotations
 
+from typing import ClassVar
+
 import numpy as np
 import pytest
 
@@ -146,7 +148,7 @@ class TestTwoWayBasic:
          [1, 1]]
     row_sums = [2, 3, 2]; col_sums = [4, 3]; grand = 7
     """
-    BASE = [[1, 1], [2, 1], [1, 1]]
+    BASE: ClassVar = [[1, 1], [2, 1], [1, 1]]
 
     def test_returns_percent_result(self):
         result = derive_percentages(_counts_2d(self.BASE), _spec(("r", "c")))

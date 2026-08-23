@@ -423,6 +423,81 @@ class TestDecimalNaNGrouping:
         assert not is_null(Decimal("1.5"))
 
 
+# === column_has_nulls: vectorized fast path must match the scalar rules ====
+
+
+class TestColumnHasNulls:
+    """`column_has_nulls` tests whole columns with backend expressions
+    rather than materializing them as Python scalars. The vectorized
+    path has to agree with `is_null()` on every null form, including the
+    two the backends disagree about: a polars float NaN (a value, not a
+    null, to `is_null()`) and a signaling `Decimal("sNaN")` (which makes
+    pandas' own `isna()` raise, so Object columns keep the scalar path).
+    """
+
+    def _wrap(self, native):
+        from proctab._engine import wrap
+        return wrap(native)
+
+    @pytest.mark.parametrize("values,expected", [
+        ([1.0, 2.0], False),
+        ([1.0, float("nan")], True),
+        ([1.0, None], True),
+    ])
+    def test_polars_float_nan_counts_as_null(self, values, expected):
+        pl = pytest.importorskip("polars")
+        from proctab._categories import column_has_nulls
+        df = self._wrap(pl.DataFrame({"a": values}))
+        assert column_has_nulls(df, "a") is expected
+
+    @pytest.mark.parametrize("dtype,values,expected", [
+        ("Int64", [1, None], True),
+        ("Int64", [1, 2], False),
+        ("Float64", [1.0, None], True),
+        ("string", ["x", None], True),
+        ("boolean", [True, None], True),
+    ])
+    def test_pandas_nullable_dtypes(self, dtype, values, expected):
+        pd = pytest.importorskip("pandas")
+        from proctab._categories import column_has_nulls
+        df = self._wrap(pd.DataFrame({"a": pd.array(values, dtype=dtype)}))
+        assert column_has_nulls(df, "a") is expected
+
+    def test_pandas_datetime_nat(self):
+        pd = pytest.importorskip("pandas")
+        from proctab._categories import column_has_nulls
+        df = self._wrap(pd.DataFrame({"a": pd.to_datetime([None, "2020-01-01"])}))
+        assert column_has_nulls(df, "a") is True
+
+    def test_object_column_with_signaling_decimal_nan(self):
+        # pandas' vectorized isna() raises decimal.InvalidOperation on
+        # Decimal("sNaN"), so Object columns must not take that path.
+        pd = pytest.importorskip("pandas")
+        from proctab._categories import column_has_nulls
+        df = self._wrap(pd.DataFrame({
+            "a": pd.Series([Decimal("sNaN"), Decimal("1")], dtype=object),
+        }))
+        assert column_has_nulls(df, "a") is True
+
+    def test_object_column_without_nulls(self):
+        pd = pytest.importorskip("pandas")
+        from proctab._categories import column_has_nulls
+        df = self._wrap(pd.DataFrame({
+            "a": pd.Series([Decimal("1"), Decimal("2")], dtype=object),
+        }))
+        assert column_has_nulls(df, "a") is False
+
+    @pytest.mark.parametrize("engine", ["pandas", "polars"])
+    def test_empty_column(self, engine):
+        from proctab._categories import column_has_nulls
+        mod = pytest.importorskip(engine)
+        if engine == "pandas":
+            native = mod.DataFrame({"a": mod.Series([], dtype="float64")})
+        else:
+            native = mod.DataFrame({"a": mod.Series([], dtype=mod.Float64)})
+        assert column_has_nulls(self._wrap(native), "a") is False
+
+
 # === observed= must reach the Dimension model ==============================
 
 

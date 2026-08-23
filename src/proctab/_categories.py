@@ -77,9 +77,36 @@ def normalize(value: Any) -> Any:
     return None if is_null(value) else value
 
 
+def _scan_needed(nw_df: nw.DataFrame, key: str) -> bool:
+    """Return True when null detection must fall back to a Python scan.
+
+    Narwhals delegates ``is_null()`` to the backend, and pandas' vectorized
+    ``isna()`` evaluates ``val != val`` on object elements — which *raises*
+    ``decimal.InvalidOperation`` for a signaling ``Decimal("sNaN")``. Only
+    Object columns can hold one, so they take the scalar path; every other
+    dtype is safe to test with a vectorized expression.
+    """
+    return nw_df.schema.get(key) == nw.Object
+
+
 def column_has_nulls(nw_df: nw.DataFrame, key: str) -> bool:
-    """Engine-agnostic null check across the entire column."""
-    return any(is_null(v) for v in nw_df[key].to_list())
+    """Engine-agnostic null check across the entire column.
+
+    Vectorized where the backend allows it, since this runs over the full
+    column and materializing it as Python scalars costs ~300x more on
+    million-row frames. ``is_null()`` alone is not enough: polars treats a
+    float NaN as a value rather than a null, so float columns also need an
+    ``is_nan()`` pass to stay consistent with ``is_null()`` above.
+    """
+    if _scan_needed(nw_df, key):
+        return any(is_null(v) for v in nw_df[key].to_list())
+
+    series = nw_df[key]
+    if bool(series.is_null().any()):
+        return True
+    if nw_df.schema.get(key) in (nw.Float32, nw.Float64):
+        return bool(series.is_nan().any())
+    return False
 
 
 def column_needs_nan_predicate(nw_df: nw.DataFrame, key: str) -> bool:
@@ -96,7 +123,7 @@ def column_needs_nan_predicate(nw_df: nw.DataFrame, key: str) -> bool:
     """
     if nw_df.schema.get(key) not in (nw.Float32, nw.Float64):
         return False
-    return any(_is_nan_value(v) for v in nw_df[key].to_list())
+    return bool(nw_df[key].is_nan().any())
 
 
 def resolve_categories(

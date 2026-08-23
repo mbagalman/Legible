@@ -48,15 +48,64 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -e ".[dev]"
 
-      # Downgrade to the exact narwhals floor declared in pyproject.toml.
-      # Without this the matrix only ever resolves the newest release, so
-      # a floor that is too low goes unnoticed until a user installs it.
-      # (The numpy>=1.24 floor is not pinned here yet — see ROADMAP R5.)
-      - name: Pin narwhals to its declared minimum
-        run: python -m pip install "narwhals==1.21.0"
+      # Downgrade every runtime dependency to the exact floor declared in
+      # pyproject.toml. Without this the matrix only ever resolves the
+      # newest release, so a floor that is too low goes unnoticed until a
+      # user installs it. The pins are derived from the file rather than
+      # hardcoded, so raising a floor cannot silently leave this job
+      # testing the old one.
+      - name: Install helpers for this job (tomllib is 3.11+)
+        run: python -m pip install tomli packaging
 
-      - name: Confirm the pinned version is what we expect
-        run: python -c "import narwhals; assert narwhals.__version__ == '1.21.0', narwhals.__version__"
+      - name: Derive pins from the declared floors
+        run: |
+          python - <<'PY' > floor-requirements.txt
+          import re
+          try:
+              import tomllib
+          except ModuleNotFoundError:
+              import tomli as tomllib
+
+          with open("pyproject.toml", "rb") as fh:
+              deps = tomllib.load(fh)["project"]["dependencies"]
+
+          unpinned = []
+          for dep in deps:
+              m = re.match(r"^([A-Za-z0-9_.-]+)\s*>=\s*([0-9][^,;\s]*)$", dep.strip())
+              if m:
+                  print(f"{m.group(1)}=={m.group(2)}")
+              else:
+                  unpinned.append(dep)
+          if unpinned:
+              raise SystemExit(
+                  f"Runtime dependencies without a simple >= floor, so this "
+                  f"job cannot pin them: {unpinned}. Give them a floor or "
+                  f"teach this step their form."
+              )
+          PY
+          echo "Testing against these declared floors:"
+          cat floor-requirements.txt
+
+      - name: Install the floor versions
+        run: python -m pip install -r floor-requirements.txt
+
+      # Compared as versions, not strings: a `>=1.24` floor yields the pin
+      # `numpy==1.24`, which installs and reports itself as `1.24.0`.
+      - name: Confirm the floors are what actually got installed
+        run: |
+          python - <<'PY'
+          from importlib.metadata import version
+          from packaging.version import Version
+          for line in open("floor-requirements.txt"):
+              name, _, want = line.strip().partition("==")
+              if not name:
+                  continue
+              got = version(name)
+              assert Version(got) == Version(want), (
+                  f"{name}: wanted {want}, got {got}"
+              )
+              print(f"{name} {got} OK")
+          PY
 
       - name: Run pytest
         run: pytest -q

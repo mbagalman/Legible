@@ -71,8 +71,11 @@ jobs:
         with:
           python-version: "3.12"
 
+      # Pinned: an unpinned `pip install ruff` silently adopts whatever
+      # rule set the newest release defaults to, which is how this job
+      # went red on a push that changed no lint-relevant code.
       - name: Install ruff
-        run: python -m pip install ruff
+        run: python -m pip install "ruff==0.16.4"
 
       - name: Ruff check
         run: ruff check .

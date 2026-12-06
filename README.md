@@ -13,19 +13,45 @@ long-format pandas or Polars DataFrame.
 
 ## Installation
 
-Install the core package:
+Requires Python 3.10 or newer. The first alpha, `0.1.0a1`, has not yet
+been published to PyPI. For now, install from a source checkout:
 
 ```bash
-python -m pip install proctab
+git clone https://github.com/mbagalman/proctab.git
+cd proctab
+python -m pip install . "pandas>=2.0"
 ```
 
-Excel export uses the optional `openpyxl` dependency:
+This installs pandas for the quick-start examples below. If you use Polars
+instead, replace the last command with:
 
 ```bash
-python -m pip install "proctab[excel]"
+python -m pip install . "polars>=1.0"
 ```
 
-Bring either pandas or Polars as the DataFrame backend used by your project.
+Neither pandas nor Polars is installed by the core package; install at least
+one backend explicitly. NumPy and Narwhals are installed automatically.
+
+For Excel export, install the `excel` extra, which adds `openpyxl>=3.1`:
+
+```bash
+python -m pip install ".[excel]" "pandas>=2.0"
+```
+
+You can use `"polars>=1.0"` in place of `"pandas>=2.0"` here too. The quick
+start uses pandas and Excel export, so use this command to run every example.
+
+Once `0.1.0a1` is published to PyPI, you will be able to install that alpha
+without cloning the repository:
+
+```bash
+python -m pip install "proctab==0.1.0a1" "pandas>=2.0"
+# With Excel export:
+python -m pip install "proctab[excel]==0.1.0a1" "pandas>=2.0"
+```
+
+The explicit version selects the alpha release; these PyPI commands will not
+work until it is published.
 
 ## Quick start
 
@@ -107,10 +133,13 @@ The design and API contracts are documented in:
 
 ## Development
 
+From the repository root, install in editable mode with the development
+dependencies (including both DataFrame backends and Excel support):
+
 ```bash
 python -m pip install -e ".[dev]"
-pytest -q
-ruff check .
+python -m pytest -q
+python -m ruff check .
 ```
 
 The test suite exercises pandas and Polars behavior, renderers, exports, and

@@ -62,6 +62,14 @@ A `Table` whose:
 - `body` holds counts and percentages as floats.
 - `value_kinds` / `formats` set per-col-leaf (N → count, percent stats → percent).
 
+Percentage values in `body` and DataFrame exports use a **0–100 scale**:
+75% is stored as `75.0`. Explicit formats such as `"{:.1f}%"` append the
+percent sign without rescaling. Divide these values by 100 when proportions
+are needed downstream. This differs from the renderers' fallback for a
+hand-built `Table` with `value_kind="percent"` and no explicit format,
+which assumes a 0–1 proportion. Preserve `freq()`'s formats when rendering
+its output; do not apply a proportion-style percent format to its raw values.
+
 The exact shape is identical to the hand-built fixtures in [`examples.py`](../src/proctab/examples.py) — see [Worked Examples](#worked-examples) below.
 
 ## Default Statistic Set

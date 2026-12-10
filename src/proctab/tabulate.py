@@ -57,6 +57,18 @@ STAT_EXPRS: dict[str, Callable[[str], nw.Expr]] = {
     "max":    lambda col: nw.col(col).max(),
     "median": lambda col: nw.col(col).median(),
 }
+"""Maps a v0.1 stat name to a callable that, given a column name, returns
+a narwhals expression suitable for use in `.agg(...)`. All entries are
+NaN-aware by the engine's default semantics:
+
+- `sum`, `mean`, `min`, `max`, `median`: nulls are skipped.
+- `count`: returns the count of non-null values (NOT row count). Row
+  count is computed separately via `nw.len()` in the aggregation kernel
+  to drive the EMPTY/NULL distinction per TABULATE_API.md T4c.
+
+Keys must stay in sync with `SUPPORTED_STATS`; an invariant test guards
+that pairing.
+"""
 
 
 STAT_DEFAULTS: dict[str, tuple[ValueKind, str]] = {
@@ -71,18 +83,6 @@ STAT_DEFAULTS: dict[str, tuple[ValueKind, str]] = {
 TABULATE_API.md's stat table. T5 looks these up per col leaf to populate
 `TabulateAxes.value_kinds` and `.formats`. Keys must stay in sync with
 `SUPPORTED_STATS`."""
-"""Maps a v0.1 stat name to a callable that, given a column name, returns
-a narwhals expression suitable for use in `.agg(...)`. All entries are
-NaN-aware by the engine's default semantics:
-
-- `sum`, `mean`, `min`, `max`, `median`: nulls are skipped.
-- `count`: returns the count of non-null values (NOT row count). Row
-  count is computed separately via `nw.len()` in the aggregation kernel
-  to drive the EMPTY/NULL distinction per TABULATE_API.md T4c.
-
-Keys must stay in sync with `SUPPORTED_STATS`; an invariant test guards
-that pairing.
-"""
 
 
 _RESERVED_DIM_NAMES = frozenset({"_metric", "_stat"})

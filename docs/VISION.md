@@ -1,5 +1,15 @@
 # Vision & API Sketch
 
+> **Historical design sketch, not the current API reference.** This document
+> preserves the original product direction and early questions. The project
+> is now named `proctab`, uses the MIT license and openpyxl for Excel, and
+> implements `freq()`, `tabulate()`, and `Table`. The open questions and
+> next steps below include decisions and work already completed. Weighted
+> statistics and statistical tests in the sketches remain future work.
+> Start with the [README](../README.md) and
+> [worked examples](WORKED_EXAMPLES.md) for supported usage; see the
+> [roadmap](../ROADMAP.md) for implemented and planned work.
+
 ## Vision
 
 A Python library for producing executive-ready summary tables and categorical crosstabs from business data in a single, declarative call — and rendering them as polished Excel **and** HTML from the same table object.

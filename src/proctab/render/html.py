@@ -3,10 +3,10 @@
 v0.1: single default theme, two output modes (fragment / standalone).
 See docs/HTML_RENDERER.md for the locked design memo.
 
-Current state: H1 (format resolver) + H2 (column headers) + H3 (body)
-+ H4 (caption + tfoot) + H5 (default theme) + H6 (standalone document
-wrapper). H7 will add the `Table._repr_html_` / `Table.to_html`
-method wiring.
+Includes format resolution, hierarchical headers and body rows, captions,
+source/footnote rows, default styling, and standalone document wrapping.
+`Table._repr_html_()` uses fragment mode; `Table.to_html()` produces a
+standalone document.
 """
 
 from __future__ import annotations

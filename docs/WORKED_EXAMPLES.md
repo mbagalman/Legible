@@ -104,8 +104,10 @@ Read the West / Yes cell as four related numbers:
 
 West has a 75% Yes rate; East has a 50% Yes rate. This is a descriptive
 comparison. proctab v0.1 does not perform significance tests or weighted
-survey analysis. Percentages are displayed as percentages, while the
-underlying values exported to DataFrames are proportions (for example, 0.75).
+survey analysis. `freq()` stores and exports percentages on a 0–100 scale:
+75% is a numeric value of `75.0`, not `0.75`. The table's explicit formats
+add the percent sign when rendering. Divide exported percentage values by
+100 if a downstream calculation expects proportions.
 
 ## 2. Sales: summaries, subtotals, and a grand total
 

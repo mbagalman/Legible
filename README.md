@@ -103,6 +103,12 @@ pandas_long = revenue_table.to_pandas()
 
 The same `freq()` and `tabulate()` calls accept eager Polars DataFrames.
 
+For complete examples with input data, actual output, and explanations of
+percentages and subtotal calculations, see the
+[worked examples](docs/WORKED_EXAMPLES.md). Run them from the repository root
+with `python -X utf8 examples/worked_examples.py` after installing pandas and
+the `excel` extra as described above.
+
 ## v0.1 feature set
 
 - One- and two-way frequency tables with counts, percentages, cumulative
